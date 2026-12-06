@@ -223,6 +223,8 @@ class DiceRoll:
         secret: jet du MJ, montré au MJ seul.
         label: nom du pouvoir, de l'arme ou de l'atout lancé.
         specialty: jet sous spécialité : les dés au seuil comptent double.
+        audible: jet secret dont la table entend les dés sans rien en voir.
+        portrait: image de la forme qui lance ; ``None`` pour celle du siège.
     """
 
     id: UUID
@@ -241,6 +243,8 @@ class DiceRoll:
     base: int = 0
     label: str | None = None
     specialty: bool = False
+    audible: bool = False
+    portrait: str | None = None
 
     @property
     def finished(self) -> bool:
@@ -298,4 +302,5 @@ def roll_detail(roll: DiceRoll) -> dict[str, Any]:
         "outcome": result.value if result is not None else None,
         "total": roll.total,
         "label": roll.label,
+        "portrait": roll.portrait,
     }

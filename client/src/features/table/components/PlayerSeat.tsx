@@ -7,11 +7,11 @@
  *   tous ; sinon « Aucun personnage ».
  * - Mon siège : bordure or, étiquette « VOUS » et bouton « Ouvrir ma fiche » ou
  *   « Créer mon personnage ».
- * - Le MJ n'ouvre pas les fiches depuis les sièges : il passe par l'outil Joueurs.
+ * - Vue du MJ : bouton « FICHE » sur chaque personnage joué, qui ouvre sa fiche.
  * - Joueur déconnecté : siège atténué. Le siège apparaît en fondu à l'arrivée.
  */
 import { Portrait } from "@/features/characters/components/Portrait";
-import { labels } from "@/shared/i18n";
+import { fill, labels } from "@/shared/i18n";
 import { HealthTrack, WillpowerDots } from "@/shared/ui/Gauges";
 import { openCreation, openSheet } from "@/shared/windows/detached";
 
@@ -34,7 +34,12 @@ const MAIN_ACTION =
 const GAUGE_LABEL =
   "font-display text-ink-muted absolute left-3.5 text-[9px] leading-3 font-bold tracking-[2px]";
 
-export function PlayerSeat({ slot, seat, mine }: PlacedSeat) {
+interface PlayerSeatProps extends PlacedSeat {
+  /** Le MJ regarde la table : il ouvre la fiche de chaque personnage joué. */
+  readonly gmView: boolean;
+}
+
+export function PlayerSeat({ slot, seat, mine, gmView }: PlayerSeatProps) {
   const text = labels.table.seat;
   const { character } = seat;
   const height = mine ? (character ? "h-[168px]" : "h-[128px]") : "h-[124px]";
@@ -63,7 +68,11 @@ export function PlayerSeat({ slot, seat, mine }: PlacedSeat) {
       <p className="text-ink-muted absolute top-[11px] right-16 left-[70px] truncate text-sm leading-[17px] font-medium italic">
         {seat.displayName}
       </p>
-      <p className="text-ink absolute top-[26px] right-2 left-[70px] truncate text-xl leading-6 font-bold">
+      <p
+        className={`text-ink absolute top-[26px] left-[70px] truncate text-xl leading-6 font-bold ${
+          gmView ? "right-16" : "right-2"
+        }`}
+      >
         {character ? character.name : text.noCharacter}
       </p>
       <p className="text-ink-muted absolute top-[50px] right-2 left-[70px] truncate text-[13px] leading-4 italic">
@@ -73,6 +82,18 @@ export function PlayerSeat({ slot, seat, mine }: PlacedSeat) {
         <span className="bg-gold font-display absolute top-3 right-[7px] flex h-[18px] items-center rounded-xs px-[7px] text-[9px] font-bold tracking-[2px] text-[#120c0a]">
           {text.you}
         </span>
+      )}
+
+      {gmView && character && (
+        <button
+          type="button"
+          onClick={() => openSheet(character.id)}
+          title={fill(text.gmSheetHint, { name: character.name })}
+          aria-label={fill(text.gmSheetHint, { name: character.name })}
+          className="border-copper font-display text-copper-light absolute top-2.5 right-[7px] flex h-[22px] cursor-pointer items-center rounded-xs border bg-black/40 px-2 text-[9px] font-bold tracking-[2px] transition hover:brightness-125"
+        >
+          {text.gmSheet}
+        </button>
       )}
 
       {character && (

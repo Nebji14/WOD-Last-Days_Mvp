@@ -34,6 +34,8 @@ export interface Roll {
   readonly total: number | null;
   /** Nom du pouvoir, de l'arme ou de l'atout lancé. */
   readonly label?: string | null;
+  /** Image de la forme qui lance ; absente, c'est celle du siège. */
+  readonly portrait?: string | null;
 }
 
 const SUCCESS_THRESHOLD = 8;

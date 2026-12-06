@@ -79,6 +79,7 @@ from app.services.portraits import PortraitFiles, PortraitService
 from app.services.resources import ResourceService
 from app.services.roll_costs import RollCosts
 from app.services.sheet_items import SheetItemService
+from app.services.shown_portraits import ShownPortraits
 from app.services.table import TableService
 
 # Relance de secours, si le lanceur a quitté la table : son écran relance de
@@ -112,6 +113,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         item_repository = PgSheetItemRepository(pool)
         resource_repository = PgResourceRepository(pool)
         portrait_repository = PgPortraitRepository(pool)
+        shown_portraits = ShownPortraits()
         table_service = TableService(accounts, character_repository, hub)
         access = CharacterAccess(character_repository, accounts, hub, table_service.refresh)
         image_repository = PgImageRepository(pool)
@@ -163,7 +165,12 @@ def create_app(settings: Settings | None = None, container: Container | None = N
                     character_repository, item_repository, access, portrait_files
                 ),
                 portrait_service=PortraitService(
-                    portrait_repository, item_repository, storage, portrait_files, access
+                    portrait_repository,
+                    item_repository,
+                    storage,
+                    portrait_files,
+                    access,
+                    shown_portraits,
                 ),
                 sheet_item_service=SheetItemService(item_repository, access),
                 resource_service=ResourceService(resource_repository, access),
@@ -180,6 +187,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
                     hub,
                     chat_service,
                     auto_reroll_seconds=_AUTO_REROLL_SECONDS,
+                    shown_portraits=shown_portraits,
                 ),
                 music_catalog=MusicCatalog(YouTubeGateway(settings, http_client)),
                 music_suggestions=MusicSuggestionService(ItunesGateway(http_client)),

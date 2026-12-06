@@ -8,6 +8,7 @@
  * la table pendant ce temps ; seul le MJ la referme avec « Reposer l'image ».
  */
 import { fill, labels } from "@/shared/i18n";
+import { PauseBanner } from "@/shared/ui/PauseBanner";
 import { SignedImage } from "@/shared/ui/SignedImage";
 
 import type { LibraryImage } from "../api";
@@ -29,10 +30,7 @@ export function ShownImageOverlay({ image, gmName, isGm, onPutDown }: ShownImage
       aria-label={image.name}
       className="animate-pause-veil absolute inset-0 z-40 flex flex-col items-center bg-black/70 backdrop-blur-md"
     >
-      <p className="border-copper font-display text-ink-bright mt-[74px] flex items-center gap-3 rounded-full border bg-black/60 px-5 py-2 text-[11px] font-bold tracking-[2.5px]">
-        <span aria-hidden="true" className="bg-copper size-2 rounded-full" />
-        {text.pauseBanner}
-      </p>
+      <PauseBanner text={text.pauseBanner} className="mt-[74px]" />
       <figure className="animate-image-grow mt-6 flex flex-col items-center">
         <SignedImage
           url={image.url}

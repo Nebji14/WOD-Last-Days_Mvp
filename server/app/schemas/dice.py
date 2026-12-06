@@ -28,6 +28,7 @@ class RollRequest(BaseModel):
         dice: nombre de dés d'un jet libre du MJ.
         entry_id: pouvoir, arme ou atout dont la recette compose la réserve.
         secret: jet du MJ montré au MJ seul.
+        audible: jet secret dont les autres entendent les dés, sans rien en voir.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -47,6 +48,7 @@ class RollRequest(BaseModel):
     again: int = Field(default=10, ge=8, le=10)
     rote: bool = False
     secret: bool = False
+    audible: bool = False
 
 
 class RollPart(BaseModel):
@@ -67,6 +69,7 @@ class RollResponse(BaseModel):
         total: résultat d'un jet d'initiative.
         specialty: jet sous spécialité.
         doubled: nombre de dés qui ont compté deux réussites.
+        portrait: image de la forme qui lance ; ``None`` pour celle du siège.
     """
 
     id: UUID
@@ -88,6 +91,7 @@ class RollResponse(BaseModel):
     outcome: str | None
     total: int | None
     label: str | None = None
+    portrait: str | None = None
 
     @classmethod
     def from_roll(cls, roll: DiceRoll) -> "RollResponse":

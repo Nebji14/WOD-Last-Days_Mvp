@@ -19,6 +19,8 @@ export interface RollRequest {
   readonly again?: number;
   readonly rote?: boolean;
   readonly secret?: boolean;
+  /** Jet secret dont les joueurs entendent les dés, sans rien en voir. */
+  readonly audible?: boolean;
 }
 
 function parse(data: unknown): Roll {

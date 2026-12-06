@@ -2,7 +2,8 @@
 
 /**
  * Scène 3D des dés : le lancer roule sur la table, puis les dés viennent en
- * gros plan au centre, face tirée vers l'écran, réussites en lumière.
+ * gros plan au centre, face tirée vers l'écran, réussites en lumière. Chaque
+ * choc de la simulation se fait entendre à l'image où il survient.
  */
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -11,6 +12,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { buildGeometry, faceNormal, faceOf, faceUp } from "./d10";
 import { type DieStyle, faceMaterials, highlightedMaterials } from "./materials";
+import { playImpact } from "../sound";
 import { simulateThrow } from "./simulate";
 
 const PLAYBACK_FPS = 60;
@@ -62,7 +64,11 @@ function seededRandom(seed: string): () => number {
 const geometry = buildGeometry();
 
 function ThrownDice({ spec, onEnd }: { spec: ThrowSpec; onEnd: (key: string) => void }) {
-  const dice = useMemo(() => simulateThrow(spec.values, seededRandom(spec.key)), [spec]);
+  const { dice, impacts } = useMemo(
+    () => simulateThrow(spec.values, seededRandom(spec.key)),
+    [spec],
+  );
+  const heard = useRef(0);
   const meshes = useRef<(Mesh | null)[]>([]);
   const elapsed = useRef(0);
   const ended = useRef(false);
@@ -71,6 +77,11 @@ function ThrownDice({ spec, onEnd }: { spec: ThrowSpec; onEnd: (key: string) => 
   useFrame((_, delta) => {
     elapsed.current += delta;
     const frame = Math.min(Math.floor(elapsed.current * PLAYBACK_FPS), length - 1);
+    for (let next = impacts[heard.current]; next !== undefined && next.frame <= frame; ) {
+      playImpact(next.strength);
+      heard.current += 1;
+      next = impacts[heard.current];
+    }
     dice.forEach((die, index) => {
       const mesh = meshes.current[index];
       const pose = die.frames[Math.min(frame, die.frames.length - 1)];

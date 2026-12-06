@@ -36,6 +36,7 @@ class RollInput:
     dice: int | None = None
     entry_id: UUID | None = None
     secret: bool = False
+    audible: bool = False
 
 
 def entry_of(sheet: Sheet, request: RollInput) -> Entry | None:

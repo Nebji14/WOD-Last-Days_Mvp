@@ -31,6 +31,7 @@ EVENT_CHARACTER_CHANGED = "character.changed"
 EVENT_IMAGES_CHANGED = "images.changed"
 EVENT_NPCS_CHANGED = "npcs.changed"
 EVENT_DICE_ROLL = "dice.roll"
+EVENT_DICE_HEARD = "dice.heard"
 EVENT_MUSIC_CHANGED = "music.changed"
 EVENT_PLAYLISTS_CHANGED = "playlists.changed"
 
@@ -114,6 +115,12 @@ class ConnectionHub:
             return
         payload = {"type": EVENT_DICE_ROLL, "data": data}
         targets = [ws for ws, owner in self._connections.items() if owner in recipients]
+        await asyncio.gather(*(self._send(ws, payload) for ws in targets))
+
+    async def dice_heard(self, dice: int, excluded: set[UUID]) -> None:
+        """Fait entendre un jet secret à ceux qui ne le voient pas : seul le nombre de dés part."""
+        payload = {"type": EVENT_DICE_HEARD, "data": {"dice": dice}}
+        targets = [ws for ws, owner in self._connections.items() if owner not in excluded]
         await asyncio.gather(*(self._send(ws, payload) for ws in targets))
 
     async def music_changed(self, now: NowPlaying) -> None:

@@ -27,6 +27,7 @@ interface PlayerOptions {
   readonly events: {
     readonly onReady: () => void;
     readonly onError: (event: { readonly data: number }) => void;
+    readonly onStateChange: (event: { readonly data: number }) => void;
   };
 }
 
@@ -44,6 +45,7 @@ declare global {
 /** États du lecteur utiles à la synchronisation. */
 export const PLAYER_UNSTARTED = -1;
 export const PLAYER_PLAYING = 1;
+export const PLAYER_PAUSED = 2;
 export const PLAYER_CUED = 5;
 
 /** Vidéo retirée ou interdite d'intégration : elle ne se jouera chez personne. */
@@ -82,6 +84,8 @@ interface PlayerHandlers {
   readonly onUnplayable: () => void;
   /** Le lecteur lui-même est en échec, sur cet écran seulement. */
   readonly onFailure: () => void;
+  /** La vidéo s'est mise en pause : un clic sur l'image, ou une commande du MJ. */
+  readonly onPaused: () => void;
 }
 
 /**
@@ -122,6 +126,11 @@ export function mountPlayer(
         },
         events: {
           onReady: () => !disposed && handlers.onReady(created),
+          onStateChange: ({ data }) => {
+            if (!disposed && data === PLAYER_PAUSED) {
+              handlers.onPaused();
+            }
+          },
           onError: ({ data }) => {
             if (disposed) {
               return;

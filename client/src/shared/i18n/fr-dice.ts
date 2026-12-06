@@ -28,6 +28,7 @@ export const frDice = {
       "Action préparée ou maîtrisée : après le premier lancer, chaque dé raté est relancé une fois.",
     againHint: "Les dés qui font ce score ou plus sont relancés une seule fois.",
     secret: "Jet secret (MJ seul)",
+    audible: "Les joueurs entendent les dés",
     roll: "LANCER",
     rolling: "Les dés roulent sur la table…",
     clear: "Effacer",

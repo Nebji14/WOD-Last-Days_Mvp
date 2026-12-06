@@ -3,18 +3,23 @@
 /**
  * Musique de la table, pour tous.
  *
- * Le navigateur exige un clic avant de jouer du son : chacun l'active une fois.
- * Le lecteur vit hors de la scène mise à l'échelle, car il doit garder une taille
- * minimale et rester visible, sans rien devant lui. Couper le son le retire.
- * Côté joueur, l'encart est réduit et n'annonce pas le morceau. Quand le MJ
- * montre la vidéo, le même lecteur passe en grand : rien n'est rechargé.
+ * Le MJ seul commande la lecture : chacun ne règle que son volume, la musique
+ * reste affichée et suit la table. Le navigateur exige un clic avant de jouer
+ * du son : chacun l'active une fois. Le lecteur vit hors de la scène mise à
+ * l'échelle, car il doit garder une taille minimale et rester visible. Côté
+ * joueur, l'encart est réduit et n'annonce pas le morceau.
+ *
+ * Quand le MJ montre la vidéo, elle passe en grand comme une image montrée :
+ * la table est voilée et en pause, et seul le MJ la range. Le même lecteur
+ * change de taille, rien n'est rechargé.
  */
 import { useEffect, useRef, useState } from "react";
 
 import { labels } from "@/shared/i18n";
 import type { RealtimeClient } from "@/shared/realtime/client";
+import { PauseBanner } from "@/shared/ui/PauseBanner";
 
-import { skipTrack } from "../api";
+import { showVideo, skipTrack } from "../api";
 import type { HeardMusic } from "../model";
 import { useDrag } from "../useDrag";
 import { useMusicPlayer } from "../useMusicPlayer";
@@ -41,45 +46,54 @@ export function TableMusic({ realtime, isGm }: TableMusicProps) {
   if (heard === null || heard.now.track === null) {
     return null;
   }
+  const { videoShown, track } = heard.now;
   // Le bouton des dés du MJ occupe le coin en bas à gauche. La largeur du joueur
   // laisse au lecteur ses 200 pixels minimum, bordures déduites.
   const corner = isGm ? "bottom-20 left-4 w-[256px]" : "bottom-4 left-4 w-[202px]";
-  const { videoShown, track } = heard.now;
+  const place = videoShown ? LARGE : corner;
   const text = labels.tableMusic;
   const title = isGm ? track.title : videoShown ? text.videoTitle : text.discreetTitle;
-  if (!enabled) {
-    return (
-      <SoundOff
-        title={title}
-        action={videoShown ? text.watch : text.enable}
-        corner={corner}
-        onEnable={() => setEnabled(true)}
-      />
-    );
-  }
   return (
-    <Player
-      heard={heard}
-      title={title}
-      corner={corner}
-      isGm={isGm}
-      onDisable={() => setEnabled(false)}
-    />
+    <>
+      {videoShown && <VideoVeil />}
+      {enabled ? (
+        <Player heard={heard} title={title} place={place} isGm={isGm} />
+      ) : (
+        <SoundOff
+          title={title}
+          action={videoShown ? text.watch : text.enable}
+          place={place}
+          onEnable={() => setEnabled(true)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Voile posé sur toute la table pendant la vidéo : plus rien n'y est cliquable. */
+function VideoVeil() {
+  return (
+    <div
+      aria-hidden="true"
+      className="animate-pause-veil fixed inset-0 z-[60] flex justify-center bg-black/70 backdrop-blur-md"
+    >
+      <PauseBanner text={labels.tableMusic.pauseBanner} className="mt-6 h-fit" />
+    </div>
   );
 }
 
 interface SoundOffProps {
   readonly title: string;
   readonly action: string;
-  readonly corner: string;
+  readonly place: string;
   readonly onEnable: () => void;
 }
 
-function SoundOff({ title, action, corner, onEnable }: SoundOffProps) {
+function SoundOff({ title, action, place, onEnable }: SoundOffProps) {
   const text = labels.tableMusic;
 
   return (
-    <aside aria-label={text.label} className={`${PANEL} ${corner} flex flex-col gap-2 p-3`}>
+    <aside aria-label={text.label} className={`${PANEL} ${place} flex flex-col gap-2 p-3`}>
       <p className="truncate text-[16px]" title={title}>
         <span aria-hidden="true" className="text-gold">
           ♪{" "}
@@ -96,24 +110,21 @@ function SoundOff({ title, action, corner, onEnable }: SoundOffProps) {
 interface PlayerProps {
   readonly heard: HeardMusic;
   readonly title: string;
-  readonly corner: string;
+  readonly place: string;
   readonly isGm: boolean;
-  readonly onDisable: () => void;
 }
 
-function Player({ heard, title, corner, isGm, onDisable }: PlayerProps) {
+function Player({ heard, title, place, isGm }: PlayerProps) {
   const text = labels.tableMusic;
   const panel = useRef<HTMLElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [volume, setVolume] = useState(readVolume);
-  const [paused, setPaused] = useState(false);
   const { handlers, reset } = useDrag(panel);
   const large = heard.now.videoShown;
   const failed = useMusicPlayer({
     container,
     heard,
     volume,
-    paused,
     // Le MJ passe le morceau pour tous ; le serveur refuserait un joueur.
     onUnplayable: (playId) => {
       if (isGm) {
@@ -126,11 +137,7 @@ function Player({ heard, title, corner, isGm, onDisable }: PlayerProps) {
   useEffect(reset, [large, reset]);
 
   return (
-    <aside
-      ref={panel}
-      aria-label={text.label}
-      className={`${PANEL} ${large ? LARGE : corner}`}
-    >
+    <aside ref={panel} aria-label={text.label} className={`${PANEL} ${place}`}>
       <p
         {...handlers}
         title={`${title} · ${text.move}`}
@@ -166,18 +173,17 @@ function Player({ heard, title, corner, isGm, onDisable }: PlayerProps) {
           }}
           className="accent-gold w-full min-w-0"
         />
-        <div className="flex gap-2">
+        {isGm && large && (
           <button
             type="button"
-            onClick={() => setPaused(!paused)}
-            className={`${ACTION} border-line-strong`}
+            onClick={() => {
+              showVideo(false).catch((error: unknown) => console.warn("Vidéo non rangée", error));
+            }}
+            className="from-blood-from to-blood-to border-blood-line font-display text-ink-bright h-9 cursor-pointer rounded-xs border bg-linear-to-b text-[11px] font-bold tracking-[2.5px] shadow-[0_0_16px_rgb(216_53_44/0.33)] hover:brightness-110"
           >
-            {paused ? text.resume : text.pause}
+            {text.hideVideo}
           </button>
-          <button type="button" onClick={onDisable} className={`${ACTION} border-line-strong`}>
-            {text.disable}
-          </button>
-        </div>
+        )}
       </div>
     </aside>
   );

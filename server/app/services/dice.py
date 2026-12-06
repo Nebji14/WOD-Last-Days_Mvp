@@ -4,7 +4,8 @@ Le serveur tire les dés, pour que personne ne puisse truquer un jet, puis
 diffuse chaque vague : le lancer, puis une seule vague de relance des 10 (ou
 9, 8). Le lanceur déclenche la relance quand ses dés passent à l'écran ; s'il
 est parti, le serveur relance seul après un long délai. Un jet terminé est
-publié dans le chat, sauf le jet secret du MJ, montré au MJ seul.
+publié dans le chat, sauf le jet secret du MJ, montré au MJ seul ; le MJ peut
+choisir que les autres en entendent le bruit, sans rien en voir.
 """
 
 import asyncio
@@ -16,6 +17,7 @@ from uuid import UUID, uuid4
 
 from app.core.errors import AppError, ErrorCode
 from app.domain.accounts import Account, Role
+from app.domain.character import Character, Sheet
 from app.domain.dice import (
     DIE_FACES,
     DiceRoll,
@@ -35,6 +37,7 @@ from app.domain.recipes import RollRecipe
 from app.services.character_access import CharacterAccess, rule_violation
 from app.services.dice_pools import RollInput, compose_pool, entry_of
 from app.services.roll_costs import RollCosts
+from app.services.shown_portraits import ShownPortraits
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +46,8 @@ class RollBroadcaster(Protocol):
     """Diffusion d'une vague de dés."""
 
     async def dice_rolled(self, data: dict[str, Any], recipients: set[UUID] | None) -> None: ...
+
+    async def dice_heard(self, dice: int, excluded: set[UUID]) -> None: ...
 
 
 class RollPublisher(Protocol):
@@ -76,6 +81,7 @@ class DiceService:
         roll_die: tirage d'un dé (remplacé dans les tests).
         auto_reroll_seconds: délai avant la relance automatique ; ``None`` la
             désactive.
+        shown_portraits: images de formes rendues visibles par un jet.
     """
 
     def __init__(
@@ -86,6 +92,7 @@ class DiceService:
         publisher: RollPublisher,
         roll_die: DieRoller = _random_die,
         auto_reroll_seconds: float | None = None,
+        shown_portraits: ShownPortraits | None = None,
     ) -> None:
         self._access = access
         self._costs = costs
@@ -93,6 +100,7 @@ class DiceService:
         self._publisher = publisher
         self._roll_die = roll_die
         self._auto_delay = auto_reroll_seconds
+        self._shown = shown_portraits if shown_portraits is not None else ShownPortraits()
         self._rolls: dict[UUID, DiceRoll] = {}
         self._lock = asyncio.Lock()
         self._timers: set[asyncio.Task[None]] = set()
@@ -113,6 +121,8 @@ class DiceService:
             raise rule_violation(str(error), "dice") from None
         if request.secret and actor.role is not Role.GM:
             raise _forbidden("Seul le MJ lance des dés en secret.")
+        if request.audible and not request.secret:
+            raise rule_violation("audible", "dice")
         if request.kind is RollKind.FREE:
             roll = self._free_roll(actor, request)
         else:
@@ -164,7 +174,23 @@ class DiceService:
         await self._costs.pay(character, sheet, cost, recipe)
         name = character.main_sheet.texts.get("name") or character.owner_name
         roll = self._first_stage(actor, name, character.id, request, parts)
-        return replace(roll, base=base, label=None if entry is None else entry.name)
+        return replace(
+            roll,
+            base=base,
+            label=None if entry is None else entry.name,
+            portrait=self._roller_portrait(character, sheet, request.secret),
+        )
+
+    def _roller_portrait(self, character: Character, sheet: Sheet, secret: bool) -> str | None:
+        """Image de la forme qui lance, montrée à la table avec le jet.
+
+        Le visage d'un PNJ reste caché : son jet porte la photo du MJ.
+        """
+        if character.is_npc or sheet.portrait is None:
+            return None
+        if not secret:
+            self._shown.show(sheet.portrait)
+        return sheet.portrait
 
     def _first_stage(
         self,
@@ -200,6 +226,7 @@ class DiceService:
             stages=[faces],
             pending=pending,
             specialty=options.specialty and not initiative,
+            audible=request.secret and request.audible,
         )
 
     async def _advance(self, roll_id: UUID, stage_count: int) -> DiceRoll | None:
@@ -222,6 +249,9 @@ class DiceService:
         if roll.secret:
             recipients = {roll.roller_id} | await self._access.gm_recipients()
         await self._broadcaster.dice_rolled(detail, recipients)
+        if recipients is not None and roll.audible:
+            # Les autres n'entendent que le bruit des dés : ni lanceur, ni réserve, ni faces.
+            await self._broadcaster.dice_heard(len(roll.stages[-1]), recipients)
         if not roll.finished:
             self._schedule_reroll(roll)
             return

@@ -22,6 +22,7 @@ from app.repositories.portraits import PortraitChange
 from app.repositories.sheet_items import ItemKind
 from app.services.character_access import CharacterAccess, not_found
 from app.services.image_links import storage_unavailable
+from app.services.shown_portraits import ShownPortraits
 from app.services.uploads import checked_image_type, new_storage_path
 
 logger = logging.getLogger(__name__)
@@ -133,6 +134,7 @@ class PortraitService:
         storage: stockage des fichiers.
         files: suppression des fichiers remplacés.
         access: droits, relecture et diffusion.
+        shown: images de formes rendues visibles de tous par un jet.
     """
 
     def __init__(
@@ -142,12 +144,14 @@ class PortraitService:
         storage: PortraitStorage,
         files: PortraitFiles,
         access: CharacterAccess,
+        shown: ShownPortraits | None = None,
     ) -> None:
         self._store = store
         self._locator = locator
         self._storage = storage
         self._files = files
         self._access = access
+        self._shown = shown if shown is not None else ShownPortraits()
 
     async def replace(self, actor: Account, sheet_id: UUID, content: bytes) -> Character:
         """Donne une image à une forme, à la place de la précédente.
@@ -180,7 +184,7 @@ class PortraitService:
                 par l'acteur ; ``service_unavailable``.
         """
         owner = await self._store.owner_of(path)
-        if owner is None or not can_see_portrait(actor, owner):
+        if owner is None or not (can_see_portrait(actor, owner) or path in self._shown):
             raise not_found()
         return await self._download(path)
 

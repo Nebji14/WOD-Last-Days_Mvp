@@ -37,6 +37,7 @@ from app.services.portraits import PortraitFiles, PortraitService
 from app.services.resources import ResourceService
 from app.services.roll_costs import RollCosts
 from app.services.sheet_items import SheetItemService
+from app.services.shown_portraits import ShownPortraits
 from app.services.table import TableService
 from tests.fake_account_closure import FakeAccountClosureStore
 from tests.fake_characters import FakeCharacterStore
@@ -117,6 +118,7 @@ def ctx(settings: Settings) -> Iterator[TestContext]:
     dice = ScriptedDice()
     music = FakeMusicSource()
     clock = FakeClock()
+    shown_portraits = ShownPortraits()
     container = Container(
         settings=settings,
         auth_service=auth_service,
@@ -146,7 +148,9 @@ def ctx(settings: Settings) -> Iterator[TestContext]:
         hub=hub,
         tickets=TicketStore(),
         character_service=CharacterService(characters, characters, access, portrait_files),
-        portrait_service=PortraitService(characters, characters, storage, portrait_files, access),
+        portrait_service=PortraitService(
+            characters, characters, storage, portrait_files, access, shown_portraits
+        ),
         sheet_item_service=SheetItemService(characters, access),
         resource_service=ResourceService(resources, access),
         player_service=PlayerService(FakePlayerStore(accounts, characters), table_service),
@@ -160,6 +164,7 @@ def ctx(settings: Settings) -> Iterator[TestContext]:
             hub,
             chat_service,
             roll_die=dice.roll,
+            shown_portraits=shown_portraits,
         ),
         music_catalog=MusicCatalog(music),
         music_suggestions=MusicSuggestionService(FakeSuggestionSource()),

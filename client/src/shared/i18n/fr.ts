@@ -87,6 +87,8 @@ export const fr = {
       createHint: "Crée ton chasseur pour jouer.",
       createCharacter: "CRÉER MON PERSONNAGE",
       openSheet: "OUVRIR MA FICHE",
+      gmSheet: "FICHE",
+      gmSheetHint: "Voir la fiche de {name}",
       health: "SANTÉ",
       willpower: "VOLONTÉ",
     },

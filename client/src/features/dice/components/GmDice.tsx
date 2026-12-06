@@ -2,7 +2,8 @@
 
 /**
  * Dés libres du MJ, depuis la table : un nombre de dés, la relance, la
- * spécialité, l'action assurée et, au choix, un jet secret montré au MJ seul.
+ * spécialité, l'action assurée et, au choix, un jet secret montré au MJ seul,
+ * que les joueurs peuvent entendre sans le voir.
  */
 import { useState } from "react";
 
@@ -25,6 +26,7 @@ export function GmDice() {
   const [rote, setRote] = useState(false);
   const [specialty, setSpecialty] = useState(false);
   const [secret, setSecret] = useState(false);
+  const [audible, setAudible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +34,15 @@ export function GmDice() {
     setBusy(true);
     setError(null);
     try {
-      await startRoll({ kind: "free", dice, again, specialty, rote, secret });
+      await startRoll({
+        kind: "free",
+        dice,
+        again,
+        specialty,
+        rote,
+        secret,
+        audible: secret && audible,
+      });
       setOpen(false);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.code : "internal_error");
@@ -84,6 +94,12 @@ export function GmDice() {
             <input type="checkbox" checked={secret} onChange={() => setSecret(!secret)} />
             {text.secret}
           </label>
+          {secret && (
+            <label className="text-ink flex items-center gap-2 text-[15px]">
+              <input type="checkbox" checked={audible} onChange={() => setAudible(!audible)} />
+              {text.audible}
+            </label>
+          )}
           {error !== null && <p className="text-danger text-sm">{errorLabel(error)}</p>}
           <button
             type="button"

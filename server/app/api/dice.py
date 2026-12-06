@@ -41,6 +41,7 @@ async def roll(
         dice=payload.dice,
         entry_id=payload.entry_id,
         secret=payload.secret,
+        audible=payload.audible,
     )
     result = await container.dice_service.start(account, request)
     return RollResponse.from_roll(result)

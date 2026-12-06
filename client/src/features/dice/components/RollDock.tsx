@@ -78,6 +78,7 @@ export function RollDock({ character, sheet, choice, onChoice, isGm }: RollDockP
         again: choice.again,
         rote: choice.rote,
         secret: isGm && choice.secret,
+        audible: isGm && choice.secret && choice.audible,
       },
       true,
     );
@@ -163,6 +164,16 @@ export function RollDock({ character, sheet, choice, onChoice, isGm }: RollDockP
               onChange={() => set({ secret: !choice.secret })}
             />
             {text.secret}
+          </label>
+        )}
+        {isGm && choice.secret && (
+          <label className={OPTION}>
+            <input
+              type="checkbox"
+              checked={choice.audible}
+              onChange={() => set({ audible: !choice.audible })}
+            />
+            {text.audible}
           </label>
         )}
       </div>

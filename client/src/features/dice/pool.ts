@@ -36,6 +36,8 @@ export interface RollChoice {
   readonly again: 8 | 9 | 10;
   readonly rote: boolean;
   readonly secret: boolean;
+  /** Jet secret entendu par la table. */
+  readonly audible: boolean;
 }
 
 export const EMPTY_CHOICE: RollChoice = {
@@ -49,6 +51,7 @@ export const EMPTY_CHOICE: RollChoice = {
   again: 10,
   rote: false,
   secret: false,
+  audible: false,
 };
 
 const ATTRIBUTE_LIST: readonly string[] = Object.values(ATTRIBUTES).flat();

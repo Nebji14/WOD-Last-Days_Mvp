@@ -36,6 +36,15 @@ describe("photo du lanceur", () => {
     expect(rollerPortrait(roll(null, "gm"), seats, null)).toBeNull();
   });
 
+  it("prend l'image de la forme qui lance plutôt que celle du siège", () => {
+    const wolf = { ...roll("c1"), portrait: "loup.webp" };
+    expect(rollerPortrait(wolf, seats, "mj.webp")).toBe("loup.webp");
+  });
+
+  it("garde la photo du siège pour une forme sans image", () => {
+    expect(rollerPortrait({ ...roll("c1"), portrait: null }, seats, "mj.webp")).toBe("un.webp");
+  });
+
   it("montre le personnage quand le MJ lance pour un joueur", () => {
     expect(rollerPortrait(roll("c1", "gm"), seats, "mj.webp")).toBe("un.webp");
   });

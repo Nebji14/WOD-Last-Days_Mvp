@@ -8,7 +8,8 @@ from uuid import UUID, uuid4
 
 from app.core.security import InvalidTokenError, SessionTokens, TokenClaims, pkce_challenge
 from app.domain.accounts import Account, AccountStatus, LoginMethods, Role
-from app.domain.chat import ChatMessage
+from app.domain.chat import Channel, ChatMessage, UnknownRecipientError
+from app.gateways.giphy import Gif
 from app.gateways.supabase_auth import (
     ExternalIdentity,
     IdentityAlreadyExistsError,
@@ -224,20 +225,46 @@ class FakeMessageStore:
         self._accounts = accounts
         self.messages: dict[UUID, ChatMessage] = {}
         self._tokens: dict[tuple[UUID, UUID], UUID] = {}
+        self.personal_pins: dict[UUID, list[UUID]] = {}
 
     async def get(self, message_id: UUID) -> ChatMessage | None:
         return self.messages.get(message_id)
 
-    async def list_page(self, before: int | None, limit: int) -> list[ChatMessage]:
+    async def list_page(
+        self, channel: Channel, before: int | None, limit: int
+    ) -> list[ChatMessage]:
         ordered = sorted(self.messages.values(), key=lambda m: m.position, reverse=True)
-        return [m for m in ordered if before is None or m.position < before][:limit]
+        return [
+            m for m in ordered if m.channel is channel and (before is None or m.position < before)
+        ][:limit]
+
+    async def list_private(
+        self, viewer_id: UUID, peer_id: UUID, before: int | None, limit: int
+    ) -> list[ChatMessage]:
+        pair = {viewer_id, peer_id}
+        ordered = sorted(self.messages.values(), key=lambda m: m.position, reverse=True)
+        return [
+            m
+            for m in ordered
+            if m.channel is Channel.PRIVATE
+            and {m.author_id, m.recipient_id} == pair
+            and (before is None or m.position < before)
+        ][:limit]
 
     async def create(
-        self, author_id: UUID, client_token: UUID, body: str, roll: dict[str, Any] | None = None
+        self,
+        author_id: UUID,
+        client_token: UUID,
+        body: str,
+        roll: dict[str, Any] | None = None,
+        channel: Channel = Channel.TABLE,
+        recipient_id: UUID | None = None,
     ) -> ChatMessage:
         existing = self._tokens.get((author_id, client_token))
         if existing is not None:
             return self.messages[existing]
+        if recipient_id is not None and recipient_id not in self._accounts.accounts:
+            raise UnknownRecipientError
         author = self._accounts.accounts[author_id]
         message = ChatMessage(
             id=uuid4(),
@@ -250,6 +277,8 @@ class FakeMessageStore:
             edited_at=None,
             deleted_by_role=None,
             roll=roll,
+            channel=channel,
+            recipient_id=recipient_id,
         )
         self.messages[message.id] = message
         self._tokens[(author_id, client_token)] = message.id
@@ -267,5 +296,44 @@ class FakeMessageStore:
         if message is None or message.is_deleted:
             return None
         role = self._accounts.accounts[deleted_by].role
-        self.messages[message_id] = replace(message, body=None, deleted_by_role=role)
+        self.messages[message_id] = replace(message, body=None, deleted_by_role=role, pinned=False)
         return self.messages[message_id]
+
+    async def set_pinned(self, message_id: UUID, pinned: bool) -> ChatMessage | None:
+        message = self.messages.get(message_id)
+        if message is None or message.is_deleted:
+            return None
+        self.messages[message_id] = replace(message, pinned=pinned)
+        return self.messages[message_id]
+
+    async def set_personal_pin(self, account_id: UUID, message_id: UUID, pinned: bool) -> None:
+        pins = self.personal_pins.setdefault(account_id, [])
+        if pinned and message_id not in pins:
+            pins.append(message_id)
+        elif not pinned and message_id in pins:
+            pins.remove(message_id)
+
+    async def list_pinned(self, account_id: UUID) -> tuple[list[ChatMessage], list[ChatMessage]]:
+        shared = [m for m in self.messages.values() if m.pinned]
+        mine = [
+            self.messages[i]
+            for i in self.personal_pins.get(account_id, [])
+            if not self.messages[i].is_deleted
+            and (
+                self.messages[i].channel is not Channel.PRIVATE
+                or account_id in (self.messages[i].author_id, self.messages[i].recipient_id)
+            )
+        ]
+        return shared, mine
+
+
+class FakeGifSource:
+    """Source de GIF en mémoire : un GIF par recherche, nommé d'après elle."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    async def search(self, query: str) -> list[Gif]:
+        self.calls.append(query)
+        url = f"https://media.giphy.com/media/{query or 'trending'}/giphy.gif"
+        return [Gif(id="g1", title=query, url=url, preview=url, width=200, height=150)]

@@ -10,7 +10,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import type { AttributeName, SkillName } from "@/features/characters/model";
 
 import type { NpcTrait, RollChoice } from "./pool";
-import { pickTrait } from "./pool";
+import { pickTrait, toggleNpcTrait } from "./pool";
 
 interface RollModeValue {
   readonly choice: RollChoice;
@@ -44,7 +44,7 @@ export function TraitPick({
   const { choice, onChoice } = mode;
   const picked =
     pick.kind === "npc"
-      ? choice.trait === pick.name
+      ? choice.traits.includes(pick.name)
       : choice.attribute === pick.name || choice.second === pick.name;
   return (
     <button
@@ -52,9 +52,7 @@ export function TraitPick({
       aria-pressed={picked}
       onClick={() =>
         onChoice(
-          pick.kind === "npc"
-            ? { ...choice, trait: picked ? null : pick.name, attribute: null, second: null }
-            : pickTrait(choice, pick.name),
+          pick.kind === "npc" ? toggleNpcTrait(choice, pick.name) : pickTrait(choice, pick.name),
         )
       }
       className={`${className} text-left ${picked ? PICKED : IDLE}`}

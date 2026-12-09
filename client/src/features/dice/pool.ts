@@ -26,9 +26,12 @@ export interface RollChoice {
   readonly attribute: AttributeName | null;
   /** Compétence ou second attribut. */
   readonly second: AttributeName | SkillName | null;
-  readonly trait: NpcTrait | null;
+  /** Puissance, Finesse ou Résilience d'un PNJ simplifié, additionnées. */
+  readonly traits: readonly NpcTrait[];
   readonly specialty: boolean;
   readonly willpower: boolean;
+  /** L'Avantage surnaturel s'ajoute à la réserve. */
+  readonly supernatural: boolean;
   /** Malus annoncé par le MJ, en dés retirés. */
   readonly malus: number;
   /** Bonus annoncé par le MJ, en dés ajoutés. */
@@ -43,9 +46,10 @@ export interface RollChoice {
 export const EMPTY_CHOICE: RollChoice = {
   attribute: null,
   second: null,
-  trait: null,
+  traits: [],
   specialty: false,
   willpower: false,
+  supernatural: false,
   malus: 0,
   bonus: 0,
   again: 10,
@@ -86,13 +90,16 @@ export function bonusParts(choice: RollChoice, penalty: number): RollPart[] {
 /** Composition du jet choisi ; vide tant que rien n'est sélectionné. */
 export function previewParts(character: Character, sheet: Sheet, choice: RollChoice): RollPart[] {
   const penalty = woundPenalty(sheet.wound_track, sheet.effective.health_max);
-  if (choice.trait !== null) {
-    const value = character.npc?.[choice.trait] ?? 0;
-    return [{ key: choice.trait, value }, ...bonusParts(choice, penalty)];
+  if (choice.traits.length > 0) {
+    const traits = choice.traits.map((key) => ({ key, value: character.npc?.[key] ?? 0 }));
+    return [...traits, ...bonusParts(choice, penalty)];
   }
   if (choice.attribute === null) {
     return [];
   }
+  const supernatural: RollPart[] = choice.supernatural
+    ? [{ key: "supernatural", value: character.supernatural_level }]
+    : [];
   const parts: RollPart[] = [{ key: choice.attribute, value: sheet.attributes[choice.attribute] }];
   const second = choice.second;
   if (second !== null) {
@@ -102,7 +109,15 @@ export function previewParts(character: Character, sheet: Sheet, choice: RollCho
       parts.push({ key: "unskilled", value: unskilledPenalty(second) });
     }
   }
-  return [...parts, ...bonusParts(choice, penalty)];
+  return [...parts, ...supernatural, ...bonusParts(choice, penalty)];
+}
+
+/** Ajoute ou retire un trait de PNJ simplifié de la réserve. */
+export function toggleNpcTrait(choice: RollChoice, name: NpcTrait): RollChoice {
+  const traits = choice.traits.includes(name)
+    ? choice.traits.filter((trait) => trait !== name)
+    : [...choice.traits, name];
+  return { ...choice, traits, attribute: null, second: null };
 }
 
 /**
@@ -117,9 +132,9 @@ export function pickTrait(choice: RollChoice, name: AttributeName | SkillName): 
     return { ...choice, second: null };
   }
   if (choice.attribute === null && isAttribute(name)) {
-    return { ...choice, attribute: name, trait: null };
+    return { ...choice, attribute: name, traits: [] };
   }
-  return { ...choice, second: name, trait: null };
+  return { ...choice, second: name, traits: [] };
 }
 
 /** Traits proposés dans la recette hors attributs et compétences. */

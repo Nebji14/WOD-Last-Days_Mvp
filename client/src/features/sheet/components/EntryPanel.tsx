@@ -26,6 +26,7 @@ import {
 } from "@/features/dice/components/RecipeEditor";
 import { labels } from "@/shared/i18n";
 
+import { FieldCaption } from "./FieldCaption";
 import { COLUMN_LABEL, ConfirmDelete, LINK_ACTION, Panel, useSheet } from "./primitives";
 
 /** Éléments qui peuvent porter une recette de jet. */
@@ -80,6 +81,17 @@ const LEVEL_MIN = 1;
 const FIELD =
   "border-line-strong bg-panel text-ink focus:border-gold h-7 w-full min-w-0 rounded-xs border px-1.5 text-[15px] outline-none";
 
+/** Le nom et la description prennent de la place ; les nombres restent étroits. */
+function fieldWidth(column: Column): string {
+  if (column === "description") {
+    return "w-full";
+  }
+  if (column === "name") {
+    return "min-w-[160px] flex-1";
+  }
+  return column === "range" ? "w-[120px]" : "w-[96px]";
+}
+
 function isText(column: Column): column is TextColumn {
   return TEXT_COLUMNS.includes(column);
 }
@@ -126,25 +138,28 @@ function EntryForm({ kind, valueOf, layout, initial, onSubmit, onCancel }: Entry
 
   return (
     <form onSubmit={handleSubmit} className="border-gold/50 rounded-sm border bg-[#1e1813] p-2">
-      <div className={`grid items-center gap-x-2 ${layout.grid}`}>
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
         {layout.columns.map((column, index) => (
-          <input
+          <FieldCaption
             key={column}
-            type={isText(column) ? "text" : "number"}
-            value={draft[column] ?? ""}
-            onChange={(event) => setDraft({ ...draft, [column]: event.target.value })}
-            aria-label={labels.sheet.columns[column]}
-            placeholder={labels.sheet.columns[column]}
-            maxLength={column === "description" ? 4000 : 120}
-            min={column === "level" ? LEVEL_MIN : undefined}
-            onKeyDown={(event) => {
-              if (column === "level" && (event.key === "-" || event.key === "e")) {
-                event.preventDefault();
-              }
-            }}
-            autoFocus={index === 0}
-            className={FIELD}
-          />
+            caption={labels.sheet.fields[column]}
+            className={fieldWidth(column)}
+          >
+            <input
+              type={isText(column) ? "text" : "number"}
+              value={draft[column] ?? ""}
+              onChange={(event) => setDraft({ ...draft, [column]: event.target.value })}
+              maxLength={column === "description" ? 4000 : 120}
+              min={column === "level" ? LEVEL_MIN : undefined}
+              onKeyDown={(event) => {
+                if (column === "level" && (event.key === "-" || event.key === "e")) {
+                  event.preventDefault();
+                }
+              }}
+              autoFocus={index === 0}
+              className={FIELD}
+            />
+          </FieldCaption>
         ))}
       </div>
       {ROLLABLE.has(kind) && (
@@ -198,7 +213,7 @@ export function EntryPanel({ kind }: { readonly kind: EntryKind }) {
       {entries.length > 0 && (
         <div className={`mb-1.5 grid gap-x-2 px-3 ${layout.grid}`}>
           {layout.columns.map((column) => (
-            <span key={column} className={COLUMN_LABEL}>
+            <span key={column} title={labels.sheet.fields[column]} className={COLUMN_LABEL}>
               {labels.sheet.columns[column]}
             </span>
           ))}

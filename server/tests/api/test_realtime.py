@@ -95,7 +95,12 @@ def test_arrivals_and_departures_are_broadcast(ctx: TestContext, connect: Connec
     gm_socket = connect(gm)
     state = _next(gm_socket, "table.state")
     assert state == {
-        "gm": {"display_name": "conteur", "online": True, "portrait": None},
+        "gm": {
+            "display_name": "conteur",
+            "online": True,
+            "portrait": None,
+            "account_id": str(gm.account_id),
+        },
         "seats": [],
     }
 

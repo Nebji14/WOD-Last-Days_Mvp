@@ -11,6 +11,8 @@ choisir que les autres en entendent le bruit, sans rien en voir.
 import asyncio
 import logging
 import secrets
+import time
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -20,7 +22,6 @@ from app.domain.accounts import Account, Role
 from app.domain.character import Character, Sheet
 from app.domain.dice import (
     DIE_FACES,
-    DiceRoll,
     DiceRuleError,
     DieRoller,
     PoolOptions,
@@ -30,14 +31,15 @@ from app.domain.dice import (
     check_options,
     pool_size,
     rerolls_after,
-    roll_detail,
     roll_dice,
 )
+from app.domain.dice_roll import DiceRoll, roll_detail, roll_summary, willpower_follow_up
 from app.domain.recipes import RollRecipe
 from app.services.character_access import CharacterAccess, rule_violation
 from app.services.dice_pools import RollInput, compose_pool, entry_of
 from app.services.roll_costs import RollCosts
 from app.services.shown_portraits import ShownPortraits
+from app.services.willpower_window import WillpowerWindow
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,12 @@ class RollBroadcaster(Protocol):
     async def dice_rolled(self, data: dict[str, Any], recipients: set[UUID] | None) -> None: ...
 
     async def dice_heard(self, dice: int, excluded: set[UUID]) -> None: ...
+
+
+class InitiativeRecorder(Protocol):
+    """Encart d'initiative, qui retient chaque jet d'initiative terminé."""
+
+    async def roll_finished(self, roll: DiceRoll) -> None: ...
 
 
 class RollPublisher(Protocol):
@@ -66,6 +74,10 @@ def _roll_not_found() -> AppError:
     return AppError(ErrorCode.NOT_FOUND, "Ce jet est terminé.", status_code=404)
 
 
+def _too_late() -> AppError:
+    return AppError(ErrorCode.NOT_FOUND, "Trop tard pour ce jet.", status_code=404)
+
+
 def _forbidden(message: str) -> AppError:
     return AppError(ErrorCode.FORBIDDEN, message, status_code=403)
 
@@ -82,6 +94,8 @@ class DiceService:
         auto_reroll_seconds: délai avant la relance automatique ; ``None`` la
             désactive.
         shown_portraits: images de formes rendues visibles par un jet.
+        clock: horloge monotone, remplaçable dans les tests.
+        initiative: encart d'initiative, prévenu de chaque jet terminé.
     """
 
     def __init__(
@@ -93,6 +107,8 @@ class DiceService:
         roll_die: DieRoller = _random_die,
         auto_reroll_seconds: float | None = None,
         shown_portraits: ShownPortraits | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        initiative: InitiativeRecorder | None = None,
     ) -> None:
         self._access = access
         self._costs = costs
@@ -102,6 +118,8 @@ class DiceService:
         self._auto_delay = auto_reroll_seconds
         self._shown = shown_portraits if shown_portraits is not None else ShownPortraits()
         self._rolls: dict[UUID, DiceRoll] = {}
+        self._willpower = WillpowerWindow(clock)
+        self._initiative = initiative
         self._lock = asyncio.Lock()
         self._timers: set[asyncio.Task[None]] = set()
 
@@ -149,6 +167,38 @@ class DiceService:
             raise _roll_not_found()
         return advanced
 
+    async def add_willpower(self, actor: Account, roll_id: UUID) -> DiceRoll:
+        """Ajoute trois dés de Volonté à un jet terminé à l'instant, sans Volonté.
+
+        Un point de Volonté est dépensé ; seuls ces dés sont lancés, et leurs
+        réussites s'ajoutent à celles du jet complété.
+
+        Raises:
+            AppError: ``not_found`` si le délai est passé ou si le jet ne s'y
+                prête pas, ``forbidden`` si ``actor`` n'est pas le lanceur,
+                ``edit_conflict`` s'il ne reste plus de Volonté.
+        """
+        async with self._lock:
+            roll = self._willpower.peek(roll_id)
+        if roll is None:
+            raise _too_late()
+        if roll.roller_id != actor.id:
+            raise _forbidden("Seul le lanceur ajoute sa Volonté.")
+        character = await self._access.editable(actor, roll.character_id)
+        if roll.sheet_id is None:
+            raise rule_violation("sheet", "dice")
+        sheet = self._access.sheet_of(character, roll.sheet_id)
+        async with self._lock:
+            # Deux clics rapprochés ne dépensent qu'un point.
+            if self._willpower.take(roll_id) is None:
+                raise _too_late()
+        await self._costs.pay(character, sheet, 1, None)
+        follow_up = willpower_follow_up(roll, self._roll_die)
+        async with self._lock:
+            self._rolls[follow_up.id] = follow_up
+        await self._announce(follow_up)
+        return follow_up
+
     def _free_roll(self, actor: Account, request: RollInput) -> DiceRoll:
         """Réserve libre du MJ : un nombre de dés, sans personnage."""
         if actor.role is not Role.GM or request.dice is None:
@@ -177,6 +227,7 @@ class DiceService:
         return replace(
             roll,
             base=base,
+            sheet_id=sheet.id,
             label=None if entry is None else entry.name,
             portrait=self._roller_portrait(character, sheet, request.secret),
         )
@@ -257,6 +308,9 @@ class DiceService:
             return
         async with self._lock:
             self._rolls.pop(roll.id, None)
+            self._willpower.open(roll)
+        if self._initiative is not None:
+            await self._initiative.roll_finished(roll)
         if not roll.secret:
             await self._publisher.publish_roll(roll.roller_id, roll.id, roll_summary(roll), detail)
 
@@ -275,17 +329,3 @@ class DiceService:
             await self._advance(roll_id, stage_count)
         except Exception:
             logger.exception("Relance automatique impossible")
-
-
-def roll_summary(roll: DiceRoll) -> str:
-    """Texte du message de chat : il sert de repli au détail affiché par le client."""
-    who = roll.roller_name if roll.label is None else f"{roll.roller_name} · {roll.label}"
-    if roll.total is not None:
-        return f"{who} · initiative {roll.total}"
-    successes = roll.successes
-    plural = "s" if successes > 1 else ""
-    summary = f"{who} · {successes} réussite{plural}"
-    if roll.doubled:
-        doubled_plural = "s" if roll.doubled > 1 else ""
-        summary += f" ({roll.doubled} dé{doubled_plural} compté{doubled_plural} double)"
-    return summary

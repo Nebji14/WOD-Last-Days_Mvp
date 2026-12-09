@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import WebSocket
 
 from app.domain.accounts import Account
-from app.domain.chat import ChatMessage
+from app.domain.chat import Channel, ChatMessage
 from app.realtime.codes import CLOSE_TABLE_FULL, CLOSE_UNAUTHENTICATED
 from app.schemas.chat import MessageResponse
 from app.schemas.music import NowPlayingResponse
@@ -34,6 +34,7 @@ EVENT_DICE_ROLL = "dice.roll"
 EVENT_DICE_HEARD = "dice.heard"
 EVENT_MUSIC_CHANGED = "music.changed"
 EVENT_PLAYLISTS_CHANGED = "playlists.changed"
+EVENT_INITIATIVE_CHANGED = "initiative.changed"
 
 __all__ = ["CLOSE_TABLE_FULL", "CLOSE_UNAUTHENTICATED", "ConnectionHub"]
 
@@ -76,10 +77,16 @@ class ConnectionHub:
         await self._broadcast(EVENT_ACCOUNT_REMOVED, {"account_id": str(account_id)})
 
     async def message_changed(self, message: ChatMessage) -> None:
-        """Diffuse un message créé, modifié ou supprimé."""
-        await self._broadcast(
-            EVENT_CHAT_MESSAGE, MessageResponse.from_message(message).model_dump(mode="json")
-        )
+        """Diffuse un message créé, modifié ou supprimé ; un message privé ne part
+        qu'à ses deux participants."""
+        data = MessageResponse.from_message(message).model_dump(mode="json")
+        if message.channel is not Channel.PRIVATE:
+            await self._broadcast(EVENT_CHAT_MESSAGE, data)
+            return
+        participants = {message.author_id, message.recipient_id}
+        payload = {"type": EVENT_CHAT_MESSAGE, "data": data}
+        targets = [ws for ws, owner in self._connections.items() if owner in participants]
+        await asyncio.gather(*(self._send(ws, payload) for ws in targets))
 
     async def character_changed(self, character_id: UUID, recipients: set[UUID]) -> None:
         """Signale à ``recipients`` qu'un personnage a changé ou a été supprimé.
@@ -128,6 +135,10 @@ class ConnectionHub:
         await self._broadcast(
             EVENT_MUSIC_CHANGED, NowPlayingResponse.from_now(now).model_dump(mode="json")
         )
+
+    async def initiative_changed(self) -> None:
+        """Signale un changement de l'encart d'initiative, sans donnée : chacun le relit."""
+        await self._broadcast(EVENT_INITIATIVE_CHANGED, {})
 
     async def playlists_changed(self) -> None:
         """Signale un changement des playlists, sans donnée : l'outil du MJ les relit."""

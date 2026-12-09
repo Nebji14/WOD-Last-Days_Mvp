@@ -1,12 +1,12 @@
 /** Libellés français de la musique : outil du MJ et lecteur de la table. */
 export const frMusic = {
   musicTool: {
-    windowTitle: "MUSIQUE",
+    windowTitle: "MUSIQUE / VIDÉO",
     subtitle: "Outil du maître du jeu · diffusion à toute la table",
     close: "FERMER",
     loading: "Ouverture de la musique…",
     nowPlaying: "EN LECTURE POUR TOUS",
-    nowPaused: "MUSIQUE À L'ARRÊT",
+    nowPaused: "RIEN EN LECTURE",
     nothingPlaying: "Aucune musique. Cherche un morceau, puis diffuse-le.",
     position: "Position dans le morceau",
     pause: "PAUSE",
@@ -16,6 +16,8 @@ export const frMusic = {
     showVideo: "MONTRER LA VIDÉO À TOUS",
     hideVideo: "RANGER LA VIDÉO",
     repeat: "Boucle",
+    myVolume: "Mon volume",
+    myVolumeHint: "Pour vous seul : chaque joueur règle le sien.",
     repeatModes: { off: "Aucune", track: "Ce morceau", queue: "Toute la file" },
     search: "RECHERCHE",
     searchLabel: "Rechercher une musique ou coller un lien YouTube",
@@ -75,8 +77,7 @@ export const frMusic = {
   },
   tableMusic: {
     label: "Musique de la table",
-    enable: "ACTIVER LE SON",
-    watch: "VOIR LA VIDÉO",
+    muted: "Clique n'importe où pour entendre",
     pauseBanner: "LE MAÎTRE DU JEU MONTRE UNE VIDÉO · PARTIE EN PAUSE",
     hideVideo: "RANGER LA VIDÉO",
     discreetTitle: "Musique",

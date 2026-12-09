@@ -201,6 +201,21 @@ export const frSheet = {
       min_strength: "FOR. MIN.",
       defense_penalty: "PÉN. DÉF.",
     },
+    /** Intitulés complets, affichés au-dessus des champs de saisie. */
+    fields: {
+      name: "Nom",
+      description: "Description",
+      level: "Niveau",
+      quantity: "Quantité",
+      damage_modifier: "Dégâts (bonus)",
+      range: "Portée",
+      size: "Taille",
+      initiative_penalty: "Pénalité d'initiative",
+      general_protection: "Protection générale",
+      ballistic_protection: "Protection balistique",
+      min_strength: "Force minimum",
+      defense_penalty: "Pénalité de défense",
+    },
     tactics: {
       title: "TACTIQUES",
       add: "+ AJOUTER UNE TACTIQUE",

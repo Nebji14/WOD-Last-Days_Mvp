@@ -10,10 +10,14 @@ export interface RollRequest {
   readonly attribute?: string;
   readonly second?: string;
   readonly trait?: string;
+  /** Plusieurs traits d'un PNJ simplifié, additionnés. */
+  readonly traits?: readonly string[];
   readonly dice?: number;
   readonly entry_id?: string;
   readonly specialty?: boolean;
   readonly willpower?: boolean;
+  /** L'Avantage surnaturel s'ajoute à la réserve. */
+  readonly supernatural?: boolean;
   readonly modifier?: number;
   readonly gm_bonus?: number;
   readonly again?: number;
@@ -39,4 +43,9 @@ export function startRoll(request: RollRequest): Promise<Roll> {
 /** Relance les dés en attente d'un jet que l'on a lancé. */
 export function rerollDice(rollId: string): Promise<Roll> {
   return apiRequest(`/api/dice/rolls/${rollId}/reroll`, { method: "POST", parse });
+}
+
+/** Ajoute trois dés de Volonté au jet que l'on vient de terminer. */
+export function addWillpower(rollId: string): Promise<Roll> {
+  return apiRequest(`/api/dice/rolls/${rollId}/willpower`, { method: "POST", parse });
 }

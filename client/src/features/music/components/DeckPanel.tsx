@@ -17,6 +17,7 @@ import {
 import { type Deck, type HeardMusic, REPEAT_MODES, type RepeatMode } from "../model";
 import { expectedPosition, formatDuration } from "../sync";
 import type { Act } from "../useMusicTool";
+import { usePersonalVolume } from "../volume";
 import { BUTTON, EMPTY, HEADING, PRIMARY } from "./styles";
 import { TrackThumbnail } from "./TrackRow";
 
@@ -112,8 +113,29 @@ export function DeckPanel({ deck, heard, act }: DeckPanelProps) {
             ))}
           </select>
         </label>
+        <MyVolume />
       </div>
     </section>
+  );
+}
+
+/** Volume du MJ pour lui seul : la table l'applique à son propre lecteur. */
+function MyVolume() {
+  const text = labels.musicTool;
+  const [volume, setVolume] = usePersonalVolume();
+
+  return (
+    <label className="text-ink-muted flex items-center gap-2 text-[15px]" title={text.myVolumeHint}>
+      {text.myVolume}
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={volume}
+        onChange={(event) => setVolume(Number(event.target.value))}
+        className="accent-gold w-28"
+      />
+    </label>
   );
 }
 

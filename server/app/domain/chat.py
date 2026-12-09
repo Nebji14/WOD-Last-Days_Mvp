@@ -14,6 +14,18 @@ from app.domain.accounts import Account, Role
 MESSAGE_MAX_LENGTH = 2000
 
 
+class Channel(StrEnum):
+    """Rubrique du chat : la table, les messages du MJ à tous, ou un échange privé à deux."""
+
+    TABLE = "table"
+    GM = "gm"
+    PRIVATE = "private"
+
+
+class UnknownRecipientError(Exception):
+    """Le destinataire d'un message privé n'existe pas."""
+
+
 class Notice(StrEnum):
     """Annonce publiée par le serveur : départ d'un joueur."""
 
@@ -37,6 +49,9 @@ class ChatMessage:
             l'est pas. Détermine la mention laissée à sa place.
         roll: détail d'un jet de dés publié dans le chat, ``None`` sinon.
         notice: annonce du serveur, ``None`` pour un message ordinaire.
+        channel: rubrique où le message a été écrit.
+        pinned: épinglé par le MJ, donc pour toute la table.
+        recipient_id: destinataire d'un message privé, ``None`` ailleurs.
     """
 
     id: UUID
@@ -50,6 +65,9 @@ class ChatMessage:
     deleted_by_role: Role | None
     roll: dict[str, Any] | None = None
     notice: Notice | None = None
+    channel: Channel = Channel.TABLE
+    pinned: bool = False
+    recipient_id: UUID | None = None
 
     @property
     def is_deleted(self) -> bool:
@@ -62,12 +80,34 @@ def can_edit_body(message: ChatMessage) -> bool:
     return message.roll is None and message.notice is None
 
 
+def can_read(viewer: Account, message: ChatMessage) -> bool:
+    """Un message privé n'est lu que par son auteur et son destinataire, MJ compris."""
+    if message.channel is not Channel.PRIVATE:
+        return True
+    return viewer.id in (message.author_id, message.recipient_id)
+
+
 def can_moderate(actor: Account, message: ChatMessage) -> bool:
     """Indique si ``actor`` peut modifier ou supprimer ``message``.
 
     Un joueur n'agit que sur ses propres messages, annonces exclues ; le MJ
-    agit sur tous.
+    agit sur tous, sauf les messages privés des autres, qu'il ne lit pas.
     """
+    if message.channel is Channel.PRIVATE:
+        return message.author_id == actor.id
     if actor.role is Role.GM:
         return True
     return message.notice is None and message.author_id == actor.id
+
+
+def can_post(actor: Account, channel: Channel) -> bool:
+    """Seul le MJ écrit dans sa rubrique ; tout le monde écrit à la table et en privé."""
+    return channel is not Channel.GM or actor.role is Role.GM
+
+
+def pins_for_everyone(actor: Account, message: ChatMessage) -> bool:
+    """Le MJ épingle pour toute la table ; un joueur épingle pour lui seul.
+
+    Un message privé ne s'épingle jamais que pour soi.
+    """
+    return actor.role is Role.GM and message.channel is not Channel.PRIVATE

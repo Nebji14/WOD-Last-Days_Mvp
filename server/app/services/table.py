@@ -21,6 +21,7 @@ class TableState:
     Attributs:
         gm_name: nom affiché du MJ, ``None`` tant que son compte n'existe pas.
         gm_portrait: photo du MJ, ``None`` sans photo.
+        gm_id: compte du MJ, pour lui écrire en privé ; ``None`` tant qu'il n'existe pas.
         gm_online: présence du MJ.
         seats: places attribuées aux joueurs, dans l'ordre des positions.
         characters: personnage joué par compte ; un compte sans personnage en
@@ -32,6 +33,7 @@ class TableState:
     gm_online: bool
     seats: list[Seat]
     characters: dict[UUID, SeatCharacter]
+    gm_id: UUID | None = None
 
 
 class GmDirectory(Protocol):
@@ -127,4 +129,5 @@ class TableService:
             gm_online=self._gm_connections > 0,
             seats=seats,
             characters=await self._characters.played_by([seat.account_id for seat in seats]),
+            gm_id=self._gm.id if self._gm else None,
         )

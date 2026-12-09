@@ -55,3 +55,15 @@ export function resultLabel(roll: Roll): string {
     ? successesLabel(roll.successes)
     : labels.dice.outcomes[roll.outcome];
 }
+
+/** « Volonté +2 · total 3 réussites » pour des dés de Volonté ajoutés après coup ; `null` sinon. */
+export function willpowerTotalLabel(roll: Roll): string | null {
+  if (roll.kind !== "willpower") {
+    return null;
+  }
+  const total = (roll.prior_successes ?? 0) + roll.successes;
+  return fill(labels.dice.willpowerTotal, {
+    added: roll.successes,
+    total: successesLabel(total),
+  });
+}

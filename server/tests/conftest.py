@@ -22,10 +22,12 @@ from app.services.character_access import CharacterAccess
 from app.services.characters import CharacterService
 from app.services.chat import ChatService
 from app.services.dice import DiceService
+from app.services.gif_search import GifSearchService
 from app.services.google_auth import GoogleAuthService
 from app.services.google_link import GoogleLinkService
 from app.services.image_table import ImageTableService
 from app.services.images import ImageService
+from app.services.initiative import InitiativeService
 from app.services.music import MusicService
 from app.services.music_catalog import MusicCatalog
 from app.services.music_suggestions import MusicSuggestionService
@@ -54,6 +56,7 @@ from tests.fake_players import FakePlayerStore
 from tests.fake_resources import FakeResourceStore
 from tests.fakes import (
     FakeAccountStore,
+    FakeGifSource,
     FakeIdentityProvider,
     FakeMessageStore,
     FakeTokenVerifier,
@@ -115,6 +118,7 @@ def ctx(settings: Settings) -> Iterator[TestContext]:
     )
     messages = FakeMessageStore(accounts)
     chat_service = ChatService(messages, hub)
+    initiative_service = InitiativeService(hub)
     dice = ScriptedDice()
     music = FakeMusicSource()
     clock = FakeClock()
@@ -165,8 +169,12 @@ def ctx(settings: Settings) -> Iterator[TestContext]:
             chat_service,
             roll_die=dice.roll,
             shown_portraits=shown_portraits,
+            clock=clock,
+            initiative=initiative_service,
         ),
         music_catalog=MusicCatalog(music),
+        initiative_service=initiative_service,
+        gif_search=GifSearchService(FakeGifSource()),
         music_suggestions=MusicSuggestionService(FakeSuggestionSource()),
         music_service=MusicService(hub, clock, shuffle=lambda tracks: tracks.reverse()),
         playlist_service=PlaylistService(FakePlaylistStore(), hub),

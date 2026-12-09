@@ -4,6 +4,8 @@
  * Table de jeu : arrivée d'un siège, déroulé du chat.
  * Fiche : court fondu au changement de face.
  * Images du MJ : voile de pause et image qui grandit depuis le centre.
+ * Chat : voyant des messages non lus, vibration à l'arrivée d'un message du MJ.
+ * Étiquettes des joueurs : halo de santé qui bat, secousse et éclair à chaque blessure.
  * La préférence « réduire les animations » les neutralise en fin de fichier.
  */
 @theme {
@@ -24,6 +26,147 @@
   --animate-face-in: fade-in 0.18s ease-out both;
   --animate-pause-veil: fade-in 0.5s ease-out both;
   --animate-image-grow: image-grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both;
+  --animate-unread-glow: unread-glow 1.4s ease-in-out infinite;
+  --animate-phone-buzz: phone-buzz 0.9s linear 2;
+  --animate-offer-drain: offer-drain 20s linear both;
+  --animate-chat-ping: chat-ping 1.6s ease-out both;
+  --animate-vital-pulse: vital-pulse 2.6s ease-in-out infinite;
+  --animate-vital-heartbeat: vital-heartbeat 1.1s ease-in-out infinite;
+  --animate-vital-fade: vital-pulse 4s ease-in-out infinite;
+  --animate-seat-shake: seat-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-seat-hit: seat-hit 0.7s ease-out both;
+}
+
+/* Halo d'un personnage blessé : il respire. */
+@keyframes vital-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Halo d'un personnage au bord de la mort : un cœur qui bat, double coup. */
+@keyframes vital-heartbeat {
+  0%,
+  45%,
+  100% {
+    opacity: 0.45;
+  }
+  12%,
+  30% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.65;
+  }
+}
+
+/* Une blessure secoue l'étiquette… */
+@keyframes seat-shake {
+  10%,
+  90% {
+    transform: translateX(-2px);
+  }
+  20%,
+  80% {
+    transform: translateX(4px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-6px) rotate(-0.5deg);
+  }
+  40%,
+  60% {
+    transform: translateX(6px) rotate(0.5deg);
+  }
+}
+
+/* … et l'éclaire de rouge, un instant. */
+@keyframes seat-hit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Nouveau message d'un autre : le cadre du chat s'illumine puis s'éteint. */
+@keyframes chat-ping {
+  0% {
+    box-shadow:
+      inset 0 0 0 1px rgb(201 176 106 / 0),
+      0 0 0 0 rgb(201 176 106 / 0);
+  }
+  18% {
+    box-shadow:
+      inset 0 0 0 2px rgb(201 176 106 / 0.95),
+      0 0 26px 6px rgb(201 176 106 / 0.55);
+  }
+  45% {
+    box-shadow:
+      inset 0 0 0 1px rgb(201 176 106 / 0.5),
+      0 0 14px 2px rgb(201 176 106 / 0.25);
+  }
+  62% {
+    box-shadow:
+      inset 0 0 0 2px rgb(201 176 106 / 0.8),
+      0 0 22px 4px rgb(201 176 106 / 0.4);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 1px rgb(201 176 106 / 0),
+      0 0 0 0 rgb(201 176 106 / 0);
+  }
+}
+
+/* Délai pour ajouter la Volonté : la barre se vide de droite à gauche. */
+@keyframes offer-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Voyant des messages non lus : il respire pour attirer l'œil sans clignoter. */
+@keyframes unread-glow {
+  0%,
+  100% {
+    opacity: 0.65;
+    box-shadow: 0 0 4px 1px rgb(232 87 74 / 0.5);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px 4px rgb(232 87 74 / 0.85);
+  }
+}
+
+/* Le chat vibre comme un téléphone posé sur la table. */
+@keyframes phone-buzz {
+  0%,
+  50%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  5%,
+  15%,
+  25%,
+  35%,
+  45% {
+    transform: translate(-3px, 1px) rotate(-0.6deg);
+  }
+  10%,
+  20%,
+  30%,
+  40% {
+    transform: translate(3px, -1px) rotate(0.6deg);
+  }
 }
 
 /* 08a : l'image affichée en grand grandit depuis le centre de la table. */
@@ -163,7 +306,14 @@
   .animate-flame-shift,
   .animate-prompt-blink,
   .animate-prompt-confirm,
-  .animate-chat-content {
+  .animate-chat-content,
+  .animate-phone-buzz,
+  .animate-seat-shake,
+  .animate-vital-pulse,
+  .animate-vital-heartbeat,
+  .animate-vital-fade,
+  .animate-offer-drain,
+  .animate-chat-ping {
     animation: none;
   }
 }

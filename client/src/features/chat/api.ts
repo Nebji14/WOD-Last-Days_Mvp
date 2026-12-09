@@ -1,6 +1,9 @@
-/** Appels API et modèle du chat général. */
+/** Appels API et modèle des messages du chat. */
 import { parseRoll, type Roll } from "@/features/dice/model";
 import { ApiError, apiRequest, isRecord } from "@/shared/api/client";
+
+/** Rubrique du chat : la table, les messages du MJ à tous, ou un échange privé à deux. */
+export type Channel = "table" | "gm" | "private";
 
 export interface ChatMessage {
   readonly id: string;
@@ -22,6 +25,11 @@ export interface ChatMessage {
   readonly roll: Roll | null;
   /** Annonce du départ d'un joueur : ni auteur affiché, ni modification. */
   readonly isNotice: boolean;
+  readonly channel: Channel;
+  /** Épinglé par le MJ pour toute la table. */
+  readonly pinned: boolean;
+  /** Destinataire d'un message privé, `null` ailleurs. */
+  readonly recipientId: string | null;
 }
 
 export interface HistoryPage {
@@ -32,6 +40,10 @@ export interface HistoryPage {
 }
 
 export const MESSAGE_MAX_LENGTH = 2000;
+
+function parseChannel(value: unknown): Channel {
+  return value === "gm" || value === "private" ? value : "table";
+}
 
 function isRole(value: unknown): value is "player" | "gm" {
   return value === "player" || value === "gm";
@@ -82,10 +94,13 @@ export function parseMessage(data: unknown): ChatMessage | null {
     deletedBy: data.deleted_by,
     roll: data.roll === undefined || data.roll === null ? null : parseRoll(data.roll),
     isNotice: typeof data.notice === "string",
+    channel: parseChannel(data.channel),
+    pinned: data.pinned === true,
+    recipientId: typeof data.recipient_id === "string" ? data.recipient_id : null,
   };
 }
 
-function requireMessage(data: unknown): ChatMessage {
+export function requireMessage(data: unknown): ChatMessage {
   const message = parseMessage(data);
   if (message === null) {
     throw new ApiError(502, "internal_error");
@@ -100,20 +115,41 @@ function parseHistory(data: unknown): HistoryPage {
   return { messages: data.messages.map(requireMessage), hasMore: data.has_more };
 }
 
-/** Charge une page d'historique : la plus récente, ou celle qui précède `before`. */
-export function fetchHistory(before?: number): Promise<HistoryPage> {
-  const query = before === undefined ? "" : `?before=${before}`;
-  return apiRequest(`/api/chat/messages${query}`, { parse: parseHistory });
+/** Rubrique, et interlocuteur d'un échange privé. */
+export interface Target {
+  readonly channel: Channel;
+  readonly peerId?: string;
+}
+
+/** Charge une page d'historique d'un fil : la plus récente, ou celle qui précède `before`. */
+export function fetchHistory(target: Target, before?: number): Promise<HistoryPage> {
+  const query = new URLSearchParams({ channel: target.channel });
+  if (target.peerId !== undefined) {
+    query.set("peer", target.peerId);
+  }
+  if (before !== undefined) {
+    query.set("before", String(before));
+  }
+  return apiRequest(`/api/chat/messages?${query.toString()}`, { parse: parseHistory });
 }
 
 /**
  * Envoie un message. Rejouer l'appel avec le même `clientToken` ne crée pas de
  * doublon : c'est ce qui permet de retenter après une coupure.
  */
-export function sendMessage(clientToken: string, body: string): Promise<ChatMessage> {
+export function sendMessage(
+  clientToken: string,
+  body: string,
+  target: Target,
+): Promise<ChatMessage> {
   return apiRequest("/api/chat/messages", {
     method: "POST",
-    body: { client_token: clientToken, body },
+    body: {
+      client_token: clientToken,
+      body,
+      channel: target.channel,
+      recipient_id: target.peerId,
+    },
     parse: requireMessage,
   });
 }

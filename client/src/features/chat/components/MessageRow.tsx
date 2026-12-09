@@ -7,9 +7,12 @@
  * - Un message supprimé sous les yeux du lecteur laisse une trace pendant
  *   {@link DELETED_TRACE_MS} ms, puis disparaît pour ne pas encombrer le chat.
  *   Un message déjà supprimé au chargement n'est pas affiché.
- * - « Modifier » et « Supprimer » apparaissent au survol : sur ses propres
+ * - « Modifier » et « Supprimer » apparaissent au survol, dans une barre
+ *   d'icônes au coin de la ligne : sur ses propres
  *   messages pour un joueur, sur tous pour le MJ. Le serveur revérifie ce droit.
  *   Un jet de dés se supprime mais ne se modifie pas.
+ * - « Épingler » est offert à tous : pour toute la table quand c'est le MJ,
+ *   pour soi seul sinon. Un message épinglé par le MJ porte une punaise.
  * - L'annonce d'un départ n'a pas d'auteur ; seul le MJ peut la supprimer.
  * - Un jet de dés reste masqué tant que les dés roulent à la table.
  */
@@ -23,7 +26,11 @@ import { RollMessage } from "@/features/dice/components/RollMessage";
 import { useDiceStore } from "@/features/dice/store";
 
 import { type ChatMessage, deleteMessage, editMessage, MESSAGE_MAX_LENGTH } from "../api";
-import { useChatStore } from "../store";
+import { conversationOf } from "../conversation";
+import { chatStoreOf } from "../store";
+import { ACTION_BUTTON, ICON_BUTTON, MessageActions } from "./MessageActions";
+import { PinButton } from "./PinButton";
+import { MessageBody } from "./MessageBody";
 
 interface MessageRowProps {
   readonly message: ChatMessage;
@@ -31,15 +38,16 @@ interface MessageRowProps {
   readonly canModerate: boolean;
   /** `false` dans l'aperçu du chat replié : aucune action. */
   readonly interactive: boolean;
+  /** Le lecteur est le MJ : ses épingles valent pour toute la table. */
+  readonly viewerIsGm?: boolean;
+  /** Compte du lecteur : range un message privé dans le bon échange. */
+  readonly viewerId?: string;
 }
 
 type Mode = "idle" | "editing" | "confirming";
 
 /** Durée d'affichage de la trace d'un message supprimé. */
 const DELETED_TRACE_MS = 5000;
-
-const ACTION =
-  "font-display cursor-pointer text-[9px] font-bold tracking-[1.5px] hover:brightness-125";
 
 export function AuthorName({ message }: { readonly message: ChatMessage }) {
   if (message.isNotice) {
@@ -52,7 +60,13 @@ export function AuthorName({ message }: { readonly message: ChatMessage }) {
   );
 }
 
-export function MessageRow({ message, canModerate, interactive }: MessageRowProps) {
+export function MessageRow({
+  message,
+  canModerate,
+  interactive,
+  viewerIsGm = false,
+  viewerId = "",
+}: MessageRowProps) {
   const text = labels.chat;
   const [mode, setMode] = useState<Mode>("idle");
   const [draft, setDraft] = useState("");
@@ -93,7 +107,9 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
     setBusy(true);
     setErrorCode(null);
     try {
-      useChatStore.getState().upsert(await action());
+      chatStoreOf(conversationOf(message, viewerId))
+        .getState()
+        .upsert(await action());
       setMode("idle");
     } catch (error) {
       setErrorCode(error instanceof ApiError ? error.code : "internal_error");
@@ -136,10 +152,10 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
         />
         {errorCode !== null && <p className="text-danger text-sm">{errorLabel(errorCode)}</p>}
         <div className="flex justify-end gap-[18px]">
-          <button type="submit" disabled={busy} className={`${ACTION} text-gold`}>
+          <button type="submit" disabled={busy} className={`${ACTION_BUTTON} text-gold`}>
             {text.save}
           </button>
-          <button type="button" onClick={cancel} className={`${ACTION} text-ink-muted`}>
+          <button type="button" onClick={cancel} className={`${ACTION_BUTTON} text-ink-muted`}>
             {text.cancel}
           </button>
         </div>
@@ -147,12 +163,12 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
     );
   }
 
-  const showActions = interactive && canModerate;
+  const showActions = interactive;
   return (
     <div
       className={
         showActions
-          ? "group hover:border-gold/50 focus-within:border-gold/50 -mx-2.5 rounded-sm border border-transparent px-2.5 hover:bg-[#1e1813] hover:py-2 focus-within:bg-[#1e1813] focus-within:py-2"
+          ? "group relative -mx-2.5 rounded-sm px-2.5 py-0.5 focus-within:bg-[#1e1813] hover:bg-[#1e1813]"
           : ""
       }
     >
@@ -161,35 +177,51 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
           message.isNotice ? "text-copper-light italic" : "text-ink"
         }`}
       >
+        {message.pinned && (
+          <span aria-label={text.pinnedForAll} className="mr-1">
+            📌
+          </span>
+        )}
         <AuthorName message={message} />
-        {message.roll === null ? message.body : <RollMessage roll={message.roll} />}
+        {message.roll !== null ? (
+          <RollMessage roll={message.roll} />
+        ) : (
+          message.body !== null && <MessageBody body={message.body} />
+        )}
         {message.edited && <span className="text-ink-muted"> {text.edited}</span>}
       </p>
       {errorCode !== null && <p className="text-danger text-sm">{errorLabel(errorCode)}</p>}
       {showActions && mode === "idle" && (
-        <div className="mt-1.5 hidden justify-end gap-[18px] group-focus-within:flex group-hover:flex">
-          {message.roll === null && !message.isNotice && (
+        <MessageActions>
+          <PinButton message={message} viewerIsGm={viewerIsGm && message.channel !== "private"} />
+          {canModerate && message.roll === null && !message.isNotice && (
             <button
               type="button"
               onClick={() => {
                 setDraft(message.body ?? "");
                 setMode("editing");
               }}
-              className={`${ACTION} text-gold`}
+              aria-label={text.edit}
+              title={text.edit}
+              className={`${ICON_BUTTON} text-gold`}
             >
-              ✎ {text.edit}
+              ✎
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setMode("confirming")}
-            className={`${ACTION} text-danger`}
-          >
-            ✕ {text.delete}
-          </button>
-        </div>
+          {canModerate && (
+            <button
+              type="button"
+              onClick={() => setMode("confirming")}
+              aria-label={text.delete}
+              title={text.delete}
+              className={`${ICON_BUTTON} text-danger`}
+            >
+              ✕
+            </button>
+          )}
+        </MessageActions>
       )}
-      {showActions && (
+      {showActions && canModerate && (
         <ConfirmDialog
           open={mode === "confirming"}
           title={text.confirmDeleteTitle}

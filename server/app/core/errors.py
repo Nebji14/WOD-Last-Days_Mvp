@@ -57,6 +57,7 @@ class ErrorCode(StrEnum):
     MUSIC_LIST_FULL = "music_list_full"
     MUSIC_NOT_CONFIGURED = "music_not_configured"
     MUSIC_QUOTA_REACHED = "music_quota_reached"
+    GIFS_NOT_CONFIGURED = "gifs_not_configured"
     SERVICE_UNAVAILABLE = "service_unavailable"
     INTERNAL_ERROR = "internal_error"
 

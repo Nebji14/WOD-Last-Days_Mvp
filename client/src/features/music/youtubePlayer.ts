@@ -2,7 +2,7 @@
  * Chargement du lecteur intégré officiel de YouTube.
  *
  * Seules les fonctions utilisées sont décrites. Le script n'est chargé qu'une
- * fois, quand un participant active le son.
+ * fois, à la première musique de la table.
  */
 
 export interface YouTubePlayer {
@@ -12,7 +12,9 @@ export interface YouTubePlayer {
   pauseVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setVolume(volume: number): void;
+  mute(): void;
   unMute(): void;
+  isMuted(): boolean;
   getCurrentTime(): number;
   getPlayerState(): number;
   destroy(): void;

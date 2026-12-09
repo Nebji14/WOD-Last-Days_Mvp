@@ -9,11 +9,15 @@
  * jouent par-dessus toute la fenêtre.
  */
 import { ChatPanel } from "@/features/chat/components/ChatPanel";
+import { chatContacts } from "@/features/chat/contacts";
 import { useChatSync } from "@/features/chat/useChatSync";
 import { DiceOverlay } from "@/features/dice/components/DiceOverlay";
 import { GmDice } from "@/features/dice/components/GmDice";
 import { useDiceSync } from "@/features/dice/useDiceSync";
 import { TableImages } from "@/features/images/components/TableImages";
+import { WillpowerOffer } from "@/features/dice/components/WillpowerOffer";
+import { InitiativeBoardView } from "@/features/initiative/components/InitiativeBoard";
+import { useInitiative } from "@/features/initiative/useInitiative";
 import { TableMusic } from "@/features/music/components/TableMusic";
 import { labels } from "@/shared/i18n";
 import { EmberParticles } from "@/shared/ui/EmberParticles";
@@ -29,8 +33,14 @@ import { TableSurface } from "./TableSurface";
 
 export function TableScreen() {
   const session = useTableSession();
-  useChatSync(session.realtime, session.status);
+  useChatSync(
+    session.realtime,
+    session.status,
+    session.account?.id ?? "",
+    session.account?.role === "gm",
+  );
   useDiceSync(session.realtime);
+  const initiative = useInitiative(session.realtime, session.status);
   const { account, table } = session;
 
   if (account === null) {
@@ -73,7 +83,12 @@ export function TableScreen() {
           {arrangeSeats(seats, isGm ? null : account.id).map((placed) => (
             <PlayerSeat key={placed.seat.accountId} {...placed} gmView={isGm} />
           ))}
-          <ChatPanel viewerId={account.id} viewerIsGm={isGm} />
+          <ChatPanel
+            viewerId={account.id}
+            viewerIsGm={isGm}
+            gmName={table?.gm.displayName ?? labels.table.gm.unknownName}
+            contacts={chatContacts(table, account.id)}
+          />
           <TableImages
             realtime={session.realtime}
             isGm={isGm}
@@ -84,6 +99,8 @@ export function TableScreen() {
         </main>
       </ScaledStage>
       <TableMusic realtime={session.realtime} isGm={isGm} />
+      <InitiativeBoardView board={initiative} isGm={isGm} />
+      <WillpowerOffer />
       <DiceOverlay viewerId={account.id} seats={seats} gmPortrait={table?.gm.portrait ?? null} />
     </>
   );

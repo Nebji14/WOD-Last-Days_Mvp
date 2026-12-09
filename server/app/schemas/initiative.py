@@ -1,4 +1,4 @@
-"""Modèle de sortie de l'encart d'initiative."""
+"""Modèles d'entrée et de sortie de l'encart d'initiative."""
 
 from uuid import UUID
 
@@ -17,11 +17,21 @@ class InitiativeEntryResponse(BaseModel):
     portrait: str | None
 
 
+class InitiativeSelectRequest(BaseModel):
+    """Personnage à qui le MJ donne la main."""
+
+    character_id: UUID
+
+
 class InitiativeResponse(BaseModel):
-    """Encart d'initiative : affiché à tous, ou liste en cours pour le MJ."""
+    """Encart d'initiative : affiché à tous, ou liste en cours pour le MJ.
+
+    ``active_id`` désigne le personnage dont c'est le tour.
+    """
 
     shown: bool
     entries: list[InitiativeEntryResponse]
+    active_id: UUID | None
 
     @classmethod
     def from_view(cls, view: InitiativeView) -> "InitiativeResponse":
@@ -38,4 +48,5 @@ class InitiativeResponse(BaseModel):
                 )
                 for entry in view.entries
             ],
+            active_id=view.active_id,
         )

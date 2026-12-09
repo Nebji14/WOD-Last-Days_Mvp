@@ -133,7 +133,7 @@ def test_initiative_board_is_revealed_by_the_gm_then_closed(ctx: TestContext) ->
     _roll(gm, npc, kind="initiative")
 
     hidden = lea.request("GET", "/api/initiative").json()
-    assert hidden == {"shown": False, "entries": []}
+    assert hidden == {"shown": False, "entries": [], "active_id": None}
     pending = gm.request("GET", "/api/initiative").json()["entries"]
     assert [entry["is_npc"] for entry in pending] == [True, False]
 
@@ -144,7 +144,11 @@ def test_initiative_board_is_revealed_by_the_gm_then_closed(ctx: TestContext) ->
     assert shown["entries"][0]["total"] >= shown["entries"][1]["total"]
 
     assert gm.request("DELETE", "/api/initiative").status_code == 204
-    assert lea.request("GET", "/api/initiative").json() == {"shown": False, "entries": []}
+    assert lea.request("GET", "/api/initiative").json() == {
+        "shown": False,
+        "entries": [],
+        "active_id": None,
+    }
 
 
 def test_new_initiative_roll_replaces_the_previous_one(ctx: TestContext) -> None:
@@ -157,3 +161,47 @@ def test_new_initiative_roll_replaces_the_previous_one(ctx: TestContext) -> None
     entries = gm.request("GET", "/api/initiative").json()["entries"]
 
     assert len(entries) == 1
+
+
+def test_gm_passes_the_turn_down_the_order_then_back_to_the_top(ctx: TestContext) -> None:
+    gm, lea = game_master(ctx), player(ctx, "lea.vale")
+    isaac = create(lea)
+    npc = new_npc(gm)
+    ctx.dice.faces = [2, 9]
+    _roll(lea, isaac, kind="initiative")
+    _roll(gm, npc, kind="initiative")
+    gm.request("POST", "/api/initiative/show")
+
+    def active() -> str | None:
+        active_id: str | None = lea.request("GET", "/api/initiative").json()["active_id"]
+        return active_id
+
+    entries = gm.request("GET", "/api/initiative").json()["entries"]
+    order = [entry["character_id"] for entry in entries]
+    assert active() == order[0]
+
+    assert lea.request("POST", "/api/initiative/next").status_code == 403
+    assert gm.request("POST", "/api/initiative/next").status_code == 204
+    assert active() == order[1]
+    gm.request("POST", "/api/initiative/next")
+    assert active() == order[0]
+
+
+def test_gm_hands_the_turn_to_a_listed_character_only(ctx: TestContext) -> None:
+    gm, lea = game_master(ctx), player(ctx, "lea.vale")
+    isaac = create(lea)
+    npc = new_npc(gm)
+    ctx.dice.faces = [2, 9]
+    _roll(lea, isaac, kind="initiative")
+    _roll(gm, npc, kind="initiative")
+    gm.request("POST", "/api/initiative/show")
+
+    pick = {"character_id": isaac["id"]}
+    assert lea.request("PUT", "/api/initiative/active", json=pick).status_code == 403
+    assert gm.request("PUT", "/api/initiative/active", json=pick).status_code == 204
+    assert lea.request("GET", "/api/initiative").json()["active_id"] == isaac["id"]
+
+    stranger = {"character_id": "00000000-0000-0000-0000-000000000000"}
+    missing = gm.request("PUT", "/api/initiative/active", json=stranger)
+    assert missing.status_code == 404
+    assert error_code(missing) == "not_found"

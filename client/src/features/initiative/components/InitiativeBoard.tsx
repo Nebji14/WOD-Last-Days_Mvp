@@ -4,33 +4,28 @@
  * Encart d'initiative, en haut au centre de la table.
  *
  * - Affiché : toute la table voit l'ordre du tour, chaque ligne arrivant à son
- *   tour ; le premier à agir est mis en avant. Le MJ le ferme pour tous ; un
- *   joueur le masque pour lui seul, jusqu'au prochain ordre affiché.
+ *   tour ; celui dont c'est le tour est mis en surbrillance. Le MJ passe la
+ *   main au suivant, ou la donne d'un clic sur une ligne, et ferme l'encart
+ *   pour tous ; un joueur le masque pour lui seul, jusqu'au prochain ordre affiché.
  * - Avant l'affichage : le MJ seul voit les jets reçus se ranger, puis les
  *   montre à tous d'un clic quand chacun a lancé.
  *
  * Chacun déplace l'encart par sa barre de titre et peut le réduire à cette
- * seule barre, qui annonce alors qui agit en premier.
+ * seule barre, qui annonce alors qui agit.
  */
 import { type ReactNode, useState } from "react";
 
-import { Portrait } from "@/features/characters/components/Portrait";
 import { fill, labels } from "@/shared/i18n";
 import { useDrag } from "@/shared/ui/useDrag";
 
-import { closeInitiative, type InitiativeBoard, showInitiative } from "../api";
-
-/** Arrivée décalée des lignes ; au-delà, elles arrivent ensemble. */
-const DELAYS = [
-  "[animation-delay:0ms]",
-  "[animation-delay:120ms]",
-  "[animation-delay:240ms]",
-  "[animation-delay:360ms]",
-  "[animation-delay:480ms]",
-  "[animation-delay:600ms]",
-  "[animation-delay:720ms]",
-  "[animation-delay:840ms]",
-] as const;
+import {
+  closeInitiative,
+  type InitiativeBoard,
+  nextInitiativeTurn,
+  selectInitiativeTurn,
+  showInitiative,
+} from "../api";
+import { InitiativeRow } from "./InitiativeRow";
 
 const GM_BUTTON =
   "font-display cursor-pointer rounded-xs border px-3 py-1.5 text-[10px] font-bold tracking-[2px] hover:brightness-125 disabled:cursor-wait disabled:opacity-50";
@@ -118,54 +113,46 @@ function ShownBoard({
   onHide,
 }: InitiativeBoardProps & { readonly onHide: () => void }) {
   const text = labels.dice.initiativeBoard;
-  const first = board.entries[0];
+  const [busy, run] = useGmCommand();
+  const active = board.entries.find((entry) => entry.characterId === board.activeId);
   return (
     <Floating
       title={text.title}
       tone="text-gold"
       frame="border-gold w-[min(420px,calc(100vw-32px))] shadow-[0_0_40px_rgb(201_176_106/0.25),0_16px_40px_rgb(0_0_0/0.85)]"
-      summary={first === undefined ? text.empty : fill(text.first, { name: first.name })}
+      summary={active === undefined ? text.empty : fill(text.first, { name: active.name })}
       closer={isGm ? <CloseForAll /> : <HideButton onHide={onHide} />}
     >
       {board.entries.length === 0 ? (
         <p className="text-ink-muted italic">{text.empty}</p>
       ) : (
-        <ol className="flex flex-col gap-1.5">
-          {board.entries.map((entry, index) => (
-            <li
-              key={entry.characterId}
-              className={`animate-seat-in flex items-center gap-3 rounded-sm border px-3 py-1.5 [animation-fill-mode:both] ${
-                DELAYS[Math.min(index, DELAYS.length - 1)]
-              } ${
-                index === 0
-                  ? "border-gold bg-gold/15 shadow-[0_0_16px_rgb(201_176_106/0.3)]"
-                  : "border-line bg-black/30"
-              }`}
-            >
-              <span className="font-display text-ink-muted w-5 text-right text-sm font-bold">
-                {index + 1}
-              </span>
-              <Portrait
-                portrait={entry.portrait}
-                name={entry.name}
-                className="size-9 text-[13px]"
+        <div className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-1.5">
+            {board.entries.map((entry, index) => (
+              <InitiativeRow
+                key={entry.characterId}
+                entry={entry}
+                index={index}
+                active={entry.characterId === board.activeId}
+                busy={busy}
+                onPick={isGm ? () => run(() => selectInitiativeTurn(entry.characterId)) : undefined}
               />
-              <span className="text-ink-bright min-w-0 flex-1 truncate text-lg font-semibold">
-                {entry.name}
-                {entry.isNpc && (
-                  <span className="font-display text-copper ml-2 text-[9px] tracking-[2px]">
-                    {text.npc}
-                  </span>
-                )}
-              </span>
-              <span
-                className={`font-display text-2xl font-black ${index === 0 ? "text-gold" : "text-ink"}`}
+            ))}
+          </ol>
+          {isGm && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(nextInitiativeTurn)}
+                title={text.nextHint}
+                className={`${GM_BUTTON} border-gold text-gold`}
               >
-                {entry.total}
-              </span>
-            </li>
-          ))}
-        </ol>
+                {text.next} ▶
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </Floating>
   );

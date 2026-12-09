@@ -169,6 +169,7 @@ export const fr = {
       table: "Table et objets",
     },
     privateNew: "Message privé",
+    privateButton: "PRIVÉ",
     privateNewTitle: "Écrire en privé à…",
     privateNone: "Personne d'autre n'est inscrit à la table.",
     privateClose: "Fermer l'échange avec {name}",

@@ -2,7 +2,7 @@
 
 /**
  * Barre d'onglets du chat déroulé : la table, la rubrique du MJ, puis un onglet
- * par échange privé ouvert, et le bouton qui en ouvre un nouveau.
+ * par échange privé ouvert, et le bouton « Privé » qui en ouvre un nouveau.
  *
  * L'onglet actif se fond dans le panneau, comme un classeur. Un voyant rouge
  * respire sur l'onglet qui a des messages non lus. La barre défile de côté
@@ -111,7 +111,7 @@ export function ChatTabs({ active, gmTabLabel, contacts, onSelect }: ChatTabsPro
   );
 }
 
-/** Bouton « + » : choisit l'interlocuteur d'un nouvel échange privé. */
+/** Bouton « Privé » : choisit l'interlocuteur d'un nouvel échange privé. */
 function NewPrivate({
   contacts,
   onPick,
@@ -130,9 +130,12 @@ function NewPrivate({
         popoverTarget={menuId}
         aria-label={text.privateNew}
         title={text.privateNew}
-        className="text-gold border-line hover:bg-gold/10 mb-1 flex size-7 [anchor-name:--chat-new-private] shrink-0 cursor-pointer items-center justify-center rounded-md border text-[16px] leading-none transition"
+        className="font-display text-gold border-gold/50 bg-gold/10 hover:bg-gold/20 mb-1 flex h-7 [anchor-name:--chat-new-private] shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-[9px] font-bold tracking-[1.5px] transition"
       >
-        +
+        <span aria-hidden="true" className="text-[13px]">
+          🔒
+        </span>
+        {text.privateButton}
       </button>
       <div
         id={menuId}

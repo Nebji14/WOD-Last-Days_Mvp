@@ -4,6 +4,8 @@
  * C'est l'enregistrement `public/sounds/gm-ring.mp3`, choisi par le groupe ;
  * s'il manque, une sonnerie synthétisée le remplace.
  */
+import { sharedAudio } from "@/shared/audio/context";
+
 const RING_FILE = "/sounds/gm-ring.mp3";
 /** Silence au début du fichier, sauté. */
 const RING_OFFSET = 0.55;
@@ -25,19 +27,7 @@ const PATTERN: readonly (readonly [number, number])[] = [
 ];
 const NOTE_SECONDS = 0.075;
 
-let context: AudioContext | null = null;
 let recording: Promise<AudioBuffer | null> | null = null;
-
-function audio(): AudioContext | null {
-  if (typeof window === "undefined" || typeof window.AudioContext !== "function") {
-    return null;
-  }
-  context ??= new window.AudioContext();
-  if (context.state === "suspended") {
-    void context.resume().catch(() => undefined);
-  }
-  return context;
-}
 
 async function loadRecording(ctx: AudioContext): Promise<AudioBuffer | null> {
   try {
@@ -65,7 +55,7 @@ function beep(ctx: AudioContext, frequency: number, at: number): void {
 
 /** Fait sonner le chat ; sans effet tant que le navigateur bloque le son. */
 export async function playGmRing(): Promise<void> {
-  const ctx = audio();
+  const ctx = sharedAudio();
   if (ctx === null) {
     return;
   }

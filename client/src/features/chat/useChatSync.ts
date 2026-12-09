@@ -15,6 +15,7 @@
  */
 import { useEffect } from "react";
 
+import { unlockAudioOnGesture } from "@/shared/audio/context";
 import type { RealtimeClient, RealtimeStatus } from "@/shared/realtime/client";
 
 import { useChatAlerts } from "./alerts";
@@ -57,6 +58,8 @@ export function useChatSync(
     if (realtime === null) {
       return;
     }
+    // La sonnerie arrive sans geste du joueur : le son doit être réveillé avant.
+    unlockAudioOnGesture();
     const unsubscribe = realtime.on("chat.message", (data) => {
       const message = parseMessage(data);
       if (message !== null) {

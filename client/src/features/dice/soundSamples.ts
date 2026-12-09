@@ -1,8 +1,8 @@
 /**
  * Enregistrement d'un lancer de dés (`public/sounds/dice/roll.mp3`).
  *
- * Il couvre le fracas du début d'un lancer ; les chocs suivants restent
- * synthétisés. S'il manque, rien n'est signalé : la synthèse prend le relais.
+ * Il est joué en entier à chaque lancer. S'il manque, rien n'est signalé : la
+ * synthèse prend le relais.
  */
 const ROLL_URL = "/sounds/dice/roll.mp3";
 /** Silence au début du fichier, sauté pour coller au premier choc. */
@@ -12,6 +12,7 @@ export const ROLL_GAIN = 2.6;
 
 let loading: Promise<AudioBuffer | null> | null = null;
 let recording: AudioBuffer | null = null;
+let unavailable = false;
 
 async function loadRoll(ctx: AudioContext): Promise<AudioBuffer | null> {
   try {
@@ -27,6 +28,7 @@ async function loadRoll(ctx: AudioContext): Promise<AudioBuffer | null> {
 export function loadSamples(ctx: AudioContext): void {
   loading ??= loadRoll(ctx).then((buffer) => {
     recording = buffer;
+    unavailable = buffer === null;
     return buffer;
   });
 }
@@ -34,4 +36,9 @@ export function loadSamples(ctx: AudioContext): void {
 /** L'enregistrement du lancer, ou `null` s'il n'est pas (encore) chargé. */
 export function rollRecording(): AudioBuffer | null {
   return recording;
+}
+
+/** Vrai si le fichier n'a pas pu être chargé : la synthèse le remplace. */
+export function rollUnavailable(): boolean {
+  return unavailable;
 }

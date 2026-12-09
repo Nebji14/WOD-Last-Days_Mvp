@@ -1,13 +1,19 @@
 /**
  * Bruit des dés.
  *
- * Le premier choc d'un lancer joue l'enregistrement du fracas des dés ; les
- * chocs qui suivent sa fin sont synthétisés (tintement du dé et « toc » d'une
- * table en bois), plus forts pour un choc violent. Le navigateur n'autorise le
- * son qu'après un geste du joueur : le contexte audio est réveillé au premier
- * clic ou touche.
+ * Chaque lancer joue l'enregistrement choisi par le groupe, en entier, au
+ * premier choc. Les chocs synthétisés (tintement du dé et « toc » d'une table
+ * en bois) ne servent que si le fichier manque.
  */
-import { loadSamples, ROLL_GAIN, ROLL_OFFSET, rollRecording } from "./soundSamples";
+import { sharedAudio, unlockAudioOnGesture } from "@/shared/audio/context";
+
+import {
+  loadSamples,
+  ROLL_GAIN,
+  ROLL_OFFSET,
+  rollRecording,
+  rollUnavailable,
+} from "./soundSamples";
 import type { Impact } from "./three/simulate";
 
 /** Durée d'une image de la simulation, en secondes. */
@@ -16,12 +22,8 @@ const MASTER_VOLUME = 0.55;
 /** Au-delà, les chocs d'un même lancer se confondent : inutile de tous les jouer. */
 const MAX_IMPACTS = 40;
 
-let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
-let primed = false;
 let limiter: DynamicsCompressorNode | null = null;
-/** Fin du fracas enregistré en cours : les chocs d'ici là y sont déjà. */
-let recordingEnd = 0;
 /** Dernier choc joué : après un long silence, c'est un nouveau lancer. */
 let lastImpact = -Infinity;
 const NEW_THROW_GAP = 1;
@@ -41,17 +43,11 @@ function loudOutput(ctx: AudioContext): AudioNode {
 }
 
 function audio(): AudioContext | null {
-  if (typeof window === "undefined" || typeof window.AudioContext !== "function") {
-    return null;
+  const ctx = sharedAudio();
+  if (ctx !== null) {
+    loadSamples(ctx);
   }
-  if (context === null) {
-    context = new window.AudioContext();
-    loadSamples(context);
-  }
-  if (context.state === "suspended") {
-    void context.resume().catch(() => undefined);
-  }
-  return context;
+  return ctx;
 }
 
 function noiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -124,41 +120,39 @@ function playRecording(ctx: AudioContext, at: number, recording: AudioBuffer): v
   gain.gain.value = ROLL_GAIN;
   source.connect(gain).connect(loudOutput(ctx));
   source.start(at, ROLL_OFFSET);
-  // Seul le fracas du début couvre les chocs suivants ; la traîne est discrète.
-  recordingEnd = at + (recording.duration - ROLL_OFFSET) * 0.55;
 }
 
-/** Un choc : début du fracas enregistré, sinon dé qui tinte sur une table en bois. */
+/** Un choc : l'enregistrement au premier d'un lancer, la synthèse si le fichier manque. */
 function clack(ctx: AudioContext, at: number, strength: number): void {
-  const level = MASTER_VOLUME * (0.12 + 0.88 * strength);
-  const recording = rollRecording();
   const newThrow = at - lastImpact > NEW_THROW_GAP;
   lastImpact = at;
+  const recording = rollRecording();
   if (recording !== null) {
     if (newThrow) {
       playRecording(ctx, at, recording);
-      return;
     }
-    if (at < recordingEnd) {
-      return;
-    }
+    return;
   }
+  if (!rollUnavailable()) {
+    return;
+  }
+  const level = MASTER_VOLUME * (0.12 + 0.88 * strength);
   // Un dé qui roule frotte plus qu'il ne frappe : la table domine moins.
   dieRing(ctx, at, level * 0.5);
   tableKnock(ctx, at, level * (0.3 + 0.7 * strength));
 }
 
-/** Réveille le son au premier geste du joueur ; sans effet après le premier appel. */
+/** Réveille le son au premier geste et charge l'enregistrement d'avance. */
 export function primeDiceSound(): void {
-  if (primed || typeof window === "undefined") {
+  if (typeof window === "undefined") {
     return;
   }
-  primed = true;
-  const wake = (): void => {
+  unlockAudioOnGesture();
+  const preload = (): void => {
     audio();
   };
-  window.addEventListener("pointerdown", wake, { once: true, capture: true });
-  window.addEventListener("keydown", wake, { once: true, capture: true });
+  window.addEventListener("pointerdown", preload, { once: true, capture: true });
+  window.addEventListener("keydown", preload, { once: true, capture: true });
 }
 
 /** Joue un choc tout de suite. */

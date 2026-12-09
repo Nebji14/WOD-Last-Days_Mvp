@@ -136,6 +136,10 @@ export const fr = {
     notSent: "non envoyé",
     discard: "RETIRER",
   },
+  portraitZoom: {
+    open: "Agrandir le portrait de {name}",
+    close: "FERMER",
+  },
   notFound: {
     title: "PAGE INTROUVABLE",
     back: "Revenir à l'écran titre",

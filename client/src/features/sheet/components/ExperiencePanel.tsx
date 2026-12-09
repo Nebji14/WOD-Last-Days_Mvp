@@ -14,6 +14,7 @@ import { addExpense, deleteExpense, setCharacterField } from "@/features/charact
 import type { Experience } from "@/features/characters/model";
 import { labels } from "@/shared/i18n";
 
+import { FieldCaption } from "./FieldCaption";
 import {
   COLUMN_LABEL,
   ConfirmDelete,
@@ -82,34 +83,36 @@ function ExpenseForm({ onClose }: { readonly onClose: () => void }) {
       onSubmit={handleSubmit}
       className="border-gold/50 flex flex-col gap-2 rounded-sm border bg-[#1e1813] p-2.5"
     >
-      <div className="flex items-center gap-2">
-        <select
-          value={tactical ? "tactical" : "general"}
-          onChange={(event) => setTactical(event.target.value === "tactical")}
-          aria-label={text.type}
-          className={`${FIELD} w-[130px]`}
-        >
-          <option value="general">{text.typeGeneral}</option>
-          <option value="tactical">{text.typeTactical}</option>
-        </select>
-        <input
-          type="number"
-          min={1}
-          value={points}
-          onChange={(event) => setPoints(event.target.value)}
-          aria-label={text.points}
-          className={`${FIELD} w-[70px] text-center`}
-        />
-        <input
-          type="text"
-          value={justification}
-          onChange={(event) => setJustification(event.target.value)}
-          maxLength={500}
-          autoFocus
-          aria-label={text.justification}
-          placeholder={text.justification}
-          className={`${FIELD} flex-1 placeholder:text-xs`}
-        />
+      <div className="flex items-end gap-2">
+        <FieldCaption caption={text.type}>
+          <select
+            value={tactical ? "tactical" : "general"}
+            onChange={(event) => setTactical(event.target.value === "tactical")}
+            className={`${FIELD} w-[130px]`}
+          >
+            <option value="general">{text.typeGeneral}</option>
+            <option value="tactical">{text.typeTactical}</option>
+          </select>
+        </FieldCaption>
+        <FieldCaption caption={text.points}>
+          <input
+            type="number"
+            min={1}
+            value={points}
+            onChange={(event) => setPoints(event.target.value)}
+            className={`${FIELD} w-[70px] text-center`}
+          />
+        </FieldCaption>
+        <FieldCaption caption={text.justification} className="flex-1">
+          <input
+            type="text"
+            value={justification}
+            onChange={(event) => setJustification(event.target.value)}
+            maxLength={500}
+            autoFocus
+            className={`${FIELD} w-full`}
+          />
+        </FieldCaption>
       </div>
       <div className="flex justify-end gap-4">
         <button

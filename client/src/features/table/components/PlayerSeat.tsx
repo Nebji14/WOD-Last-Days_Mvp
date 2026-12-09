@@ -10,7 +10,7 @@
  * - Vue du MJ : bouton « FICHE » sur chaque personnage joué, qui ouvre sa fiche.
  * - Joueur déconnecté : siège atténué. Le siège apparaît en fondu à l'arrivée.
  */
-import { Portrait } from "@/features/characters/components/Portrait";
+import { ZoomablePortrait } from "@/features/characters/components/ZoomablePortrait";
 import { fill, labels } from "@/shared/i18n";
 import { HealthTrack, WillpowerDots } from "@/shared/ui/Gauges";
 import { openCreation, openSheet } from "@/shared/windows/detached";
@@ -54,7 +54,7 @@ export function PlayerSeat({ slot, seat, mine, gmView }: PlayerSeatProps) {
         seat.online ? "" : "opacity-55"
       }`}
     >
-      <Portrait
+      <ZoomablePortrait
         portrait={character?.portrait ?? null}
         name={character ? character.name : "?"}
         className="absolute top-3.5 left-3.5 size-11 text-[15px]"

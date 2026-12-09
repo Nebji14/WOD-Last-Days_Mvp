@@ -7,7 +7,8 @@
  * - Un message supprimé sous les yeux du lecteur laisse une trace pendant
  *   {@link DELETED_TRACE_MS} ms, puis disparaît pour ne pas encombrer le chat.
  *   Un message déjà supprimé au chargement n'est pas affiché.
- * - « Modifier » et « Supprimer » apparaissent au survol : sur ses propres
+ * - « Modifier » et « Supprimer » apparaissent au survol, dans une barre
+ *   flottante : sur ses propres
  *   messages pour un joueur, sur tous pour le MJ. Le serveur revérifie ce droit.
  *   Un jet de dés se supprime mais ne se modifie pas.
  * - L'annonce d'un départ n'a pas d'auteur ; seul le MJ peut la supprimer.
@@ -24,6 +25,7 @@ import { useDiceStore } from "@/features/dice/store";
 
 import { type ChatMessage, deleteMessage, editMessage, MESSAGE_MAX_LENGTH } from "../api";
 import { useChatStore } from "../store";
+import { ACTION_BUTTON, MessageActions } from "./MessageActions";
 
 interface MessageRowProps {
   readonly message: ChatMessage;
@@ -37,9 +39,6 @@ type Mode = "idle" | "editing" | "confirming";
 
 /** Durée d'affichage de la trace d'un message supprimé. */
 const DELETED_TRACE_MS = 5000;
-
-const ACTION =
-  "font-display cursor-pointer text-[9px] font-bold tracking-[1.5px] hover:brightness-125";
 
 export function AuthorName({ message }: { readonly message: ChatMessage }) {
   if (message.isNotice) {
@@ -136,10 +135,10 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
         />
         {errorCode !== null && <p className="text-danger text-sm">{errorLabel(errorCode)}</p>}
         <div className="flex justify-end gap-[18px]">
-          <button type="submit" disabled={busy} className={`${ACTION} text-gold`}>
+          <button type="submit" disabled={busy} className={`${ACTION_BUTTON} text-gold`}>
             {text.save}
           </button>
-          <button type="button" onClick={cancel} className={`${ACTION} text-ink-muted`}>
+          <button type="button" onClick={cancel} className={`${ACTION_BUTTON} text-ink-muted`}>
             {text.cancel}
           </button>
         </div>
@@ -152,7 +151,7 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
     <div
       className={
         showActions
-          ? "group hover:border-gold/50 focus-within:border-gold/50 -mx-2.5 rounded-sm border border-transparent px-2.5 hover:bg-[#1e1813] hover:py-2 focus-within:bg-[#1e1813] focus-within:py-2"
+          ? "group relative -mx-2.5 rounded-sm px-2.5 py-0.5 focus-within:bg-[#1e1813] hover:bg-[#1e1813]"
           : ""
       }
     >
@@ -167,7 +166,7 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
       </p>
       {errorCode !== null && <p className="text-danger text-sm">{errorLabel(errorCode)}</p>}
       {showActions && mode === "idle" && (
-        <div className="mt-1.5 hidden justify-end gap-[18px] group-focus-within:flex group-hover:flex">
+        <MessageActions>
           {message.roll === null && !message.isNotice && (
             <button
               type="button"
@@ -175,7 +174,7 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
                 setDraft(message.body ?? "");
                 setMode("editing");
               }}
-              className={`${ACTION} text-gold`}
+              className={`${ACTION_BUTTON} text-gold`}
             >
               ✎ {text.edit}
             </button>
@@ -183,11 +182,11 @@ export function MessageRow({ message, canModerate, interactive }: MessageRowProp
           <button
             type="button"
             onClick={() => setMode("confirming")}
-            className={`${ACTION} text-danger`}
+            className={`${ACTION_BUTTON} text-danger`}
           >
             ✕ {text.delete}
           </button>
-        </div>
+        </MessageActions>
       )}
       {showActions && (
         <ConfirmDialog

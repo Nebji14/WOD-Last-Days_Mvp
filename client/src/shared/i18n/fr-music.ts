@@ -16,6 +16,8 @@ export const frMusic = {
     showVideo: "MONTRER LA VIDÉO À TOUS",
     hideVideo: "RANGER LA VIDÉO",
     repeat: "Boucle",
+    myVolume: "Mon volume",
+    myVolumeHint: "Pour vous seul : chaque joueur règle le sien.",
     repeatModes: { off: "Aucune", track: "Ce morceau", queue: "Toute la file" },
     search: "RECHERCHE",
     searchLabel: "Rechercher une musique ou coller un lien YouTube",

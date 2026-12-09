@@ -14,6 +14,7 @@ import { addResource, deleteResource, setResourceField } from "@/features/charac
 import { RESOURCE_NAME_MAX, RESOURCE_VALUE_MAX, type Resource } from "@/features/characters/model";
 import { fill, labels } from "@/shared/i18n";
 
+import { FieldCaption } from "./FieldCaption";
 import { GaugeDots } from "./GaugeDots";
 import { ConfirmDelete, LINK_ACTION, NumberValue, Panel, TextValue, useSheet } from "./primitives";
 
@@ -43,27 +44,28 @@ function ResourceForm({ onClose }: { readonly onClose: () => void }) {
       onSubmit={handleSubmit}
       className="border-gold/50 flex flex-col gap-2 rounded-sm border bg-[#1e1813] p-2.5"
     >
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={RESOURCE_NAME_MAX}
-          autoFocus
-          aria-label={text.name}
-          placeholder={text.namePlaceholder}
-          className={`${FIELD} flex-1`}
-        />
-        <input
-          type="number"
-          min={0}
-          max={RESOURCE_VALUE_MAX}
-          value={max}
-          onChange={(event) => setMax(event.target.value)}
-          aria-label={text.max}
-          title={text.max}
-          className={`${FIELD} w-[64px] text-center`}
-        />
+      <div className="flex items-end gap-2">
+        <FieldCaption caption={text.name} className="flex-1">
+          <input
+            type="text"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={RESOURCE_NAME_MAX}
+            autoFocus
+            placeholder={text.namePlaceholder}
+            className={`${FIELD} w-full`}
+          />
+        </FieldCaption>
+        <FieldCaption caption={text.max}>
+          <input
+            type="number"
+            min={0}
+            max={RESOURCE_VALUE_MAX}
+            value={max}
+            onChange={(event) => setMax(event.target.value)}
+            className={`${FIELD} w-[64px] text-center`}
+          />
+        </FieldCaption>
       </div>
       <div className="flex justify-end gap-4">
         <button

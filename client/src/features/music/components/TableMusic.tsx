@@ -24,7 +24,7 @@ import type { HeardMusic } from "../model";
 import { useDrag } from "../useDrag";
 import { useMusicPlayer } from "../useMusicPlayer";
 import { useTableMusic } from "../useTableMusic";
-import { readVolume, saveVolume } from "../volume";
+import { usePersonalVolume } from "../volume";
 
 const PANEL =
   "border-line bg-panel text-ink fixed z-[70] max-w-[calc(100vw-32px)] rounded-md border shadow-[0_8px_32px_rgb(0_0_0/0.6)]";
@@ -116,10 +116,9 @@ interface PlayerProps {
 
 function Player({ heard, title, place, isGm }: PlayerProps) {
   const text = labels.tableMusic;
-  const panel = useRef<HTMLElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const [volume, setVolume] = useState(readVolume);
-  const { handlers, reset } = useDrag(panel);
+  const [volume, setVolume] = usePersonalVolume();
+  const { panel, handlers, reset } = useDrag();
   const large = heard.now.videoShown;
   const failed = useMusicPlayer({
     container,
@@ -167,9 +166,7 @@ function Player({ heard, title, place, isGm }: PlayerProps) {
           value={volume}
           aria-label={text.volume}
           onChange={(event) => {
-            const next = Number(event.target.value);
-            setVolume(next);
-            saveVolume(next);
+            setVolume(Number(event.target.value));
           }}
           className="accent-gold w-full min-w-0"
         />

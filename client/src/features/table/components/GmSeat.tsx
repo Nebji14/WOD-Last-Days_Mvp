@@ -2,7 +2,7 @@
  * Siège du MJ, en haut de la table : photo ou initiales, nom, présence et nombre de joueurs
  * connectés. Aucune action. Vu par le MJ, il porte l'étiquette « VOUS ».
  */
-import { Portrait } from "@/features/characters/components/Portrait";
+import { ZoomablePortrait } from "@/features/characters/components/ZoomablePortrait";
 import { labels } from "@/shared/i18n";
 
 import type { TableState } from "../state";
@@ -38,7 +38,7 @@ export function GmSeat({ gm, onlinePlayers, isViewer }: GmSeatProps) {
           {text.initials}
         </span>
       ) : (
-        <Portrait
+        <ZoomablePortrait
           portrait={gm.portrait}
           name={text.initials}
           className="ring-copper absolute top-[18px] left-[18px] size-[68px] text-2xl shadow-[0_0_14px_rgb(183_119_77/0.4)] ring-2"

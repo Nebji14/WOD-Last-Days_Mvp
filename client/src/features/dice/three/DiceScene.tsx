@@ -7,7 +7,14 @@
  */
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { type Camera, type Mesh, PMREMGenerator, Quaternion, Vector3 } from "three";
+import {
+  type Camera,
+  type Mesh,
+  type PerspectiveCamera,
+  PMREMGenerator,
+  Quaternion,
+  Vector3,
+} from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { buildGeometry, faceNormal, faceOf, faceUp } from "./d10";
@@ -20,6 +27,8 @@ const SETTLE_HOLD_SECONDS = 0.5;
 const CLOSEUP_DISTANCE = 5.2;
 const CLOSEUP_GROW_SECONDS = 0.45;
 const MAX_COLUMNS = 8;
+/** Part de l'écran que le gros plan peut occuper. */
+const CLOSEUP_FILL = 0.82;
 const CAMERA_POSITION: [number, number, number] = [0, 9, 6.5];
 
 export interface ThrowSpec {
@@ -77,7 +86,7 @@ function ThrownDice({ spec, onEnd }: { spec: ThrowSpec; onEnd: (key: string) => 
   useFrame((_, delta) => {
     elapsed.current += delta;
     const frame = Math.min(Math.floor(elapsed.current * PLAYBACK_FPS), length - 1);
-    for (let next = impacts[heard.current]; next !== undefined && next.frame <= frame; ) {
+    for (let next = impacts[heard.current]; next !== undefined && next.frame <= frame;) {
       playImpact(next.strength);
       heard.current += 1;
       next = impacts[heard.current];
@@ -124,15 +133,30 @@ function facingCamera(value: number, toCamera: Vector3, cameraUp: Vector3): Quat
   return new Quaternion().setFromAxisAngle(toCamera, angle).multiply(turn);
 }
 
+/** Largeur et hauteur de scène visibles à la distance du gros plan. */
+function visibleArea(camera: Camera): { width: number; height: number } {
+  const perspective = camera as PerspectiveCamera;
+  const fov = ((perspective.fov ?? 40) * Math.PI) / 180;
+  const height = 2 * CLOSEUP_DISTANCE * Math.tan(fov / 2);
+  return { width: height * (perspective.aspect ?? 16 / 9), height };
+}
+
 /**
  * Place et oriente chaque dé du gros plan une fois pour toutes : l'animation
  * ne fait ensuite que les recopier, sans rien recalculer à chaque image.
  */
 function closeupLayout(dice: readonly CloseupDie[], camera: Camera) {
   const count = dice.length;
+  const { width, height } = visibleArea(camera);
   const columns = Math.min(count, MAX_COLUMNS);
   const rows = Math.ceil(count / columns);
-  const spacing = Math.min(1.3, 6.4 / columns, 3.2 / rows);
+  // Chaque dé occupe environ une case : la rangée tient dans la largeur visible,
+  // marges comprises, quelle que soit la forme de la fenêtre.
+  const spacing = Math.min(
+    1.3,
+    (width * CLOSEUP_FILL) / (columns + 0.4),
+    (height * CLOSEUP_FILL) / (rows + 0.4),
+  );
   const forward = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
   const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -154,7 +178,12 @@ function closeupLayout(dice: readonly CloseupDie[], camera: Camera) {
 
 function CloseupDice({ spec }: { spec: CloseupSpec }) {
   const camera = useThree((state) => state.camera);
-  const layout = useMemo(() => closeupLayout(spec.dice, camera), [spec, camera]);
+  // La taille suit la fenêtre : un redimensionnement replace les dés.
+  const size = useThree((state) => state.size);
+  const layout = useMemo(
+    () => (size.width > 0 ? closeupLayout(spec.dice, camera) : []),
+    [spec, camera, size],
+  );
   const materials = useMemo(
     () => spec.dice.map((die) => highlightedMaterials(spec.style, die.success)),
     [spec],

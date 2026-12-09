@@ -87,7 +87,7 @@ function ThrownDice({ spec, onEnd }: { spec: ThrowSpec; onEnd: (key: string) => 
     elapsed.current += delta;
     const frame = Math.min(Math.floor(elapsed.current * PLAYBACK_FPS), length - 1);
     for (let next = impacts[heard.current]; next !== undefined && next.frame <= frame;) {
-      playImpact(next.strength);
+      playImpact(next.strength, heard.current === 0);
       heard.current += 1;
       next = impacts[heard.current];
     }

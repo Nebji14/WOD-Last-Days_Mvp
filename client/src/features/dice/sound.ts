@@ -24,9 +24,8 @@ const MAX_IMPACTS = 40;
 
 let noise: AudioBuffer | null = null;
 let limiter: DynamicsCompressorNode | null = null;
-/** Dernier choc joué : après un long silence, c'est un nouveau lancer. */
-let lastImpact = -Infinity;
-const NEW_THROW_GAP = 1;
+/** Fin de l'enregistrement en cours : un autre lancer ne le recouvre pas. */
+let recordingEnd = 0;
 
 /** Sortie de l'enregistrement : rehaussé, sans saturer. */
 function loudOutput(ctx: AudioContext): AudioNode {
@@ -120,15 +119,18 @@ function playRecording(ctx: AudioContext, at: number, recording: AudioBuffer): v
   gain.gain.value = ROLL_GAIN;
   source.connect(gain).connect(loudOutput(ctx));
   source.start(at, ROLL_OFFSET);
+  recordingEnd = at + (recording.duration - ROLL_OFFSET) / source.playbackRate.value;
 }
 
-/** Un choc : l'enregistrement au premier d'un lancer, la synthèse si le fichier manque. */
-function clack(ctx: AudioContext, at: number, strength: number): void {
-  const newThrow = at - lastImpact > NEW_THROW_GAP;
-  lastImpact = at;
+/**
+ * Un choc. L'enregistrement part une fois par lancer, au premier choc, sauf
+ * s'il joue encore (relance aussitôt après). La synthèse ne sert que si le
+ * fichier manque.
+ */
+function clack(ctx: AudioContext, at: number, strength: number, first: boolean): void {
   const recording = rollRecording();
   if (recording !== null) {
-    if (newThrow) {
+    if (first && at >= recordingEnd) {
       playRecording(ctx, at, recording);
     }
     return;
@@ -155,11 +157,11 @@ export function primeDiceSound(): void {
   window.addEventListener("keydown", preload, { once: true, capture: true });
 }
 
-/** Joue un choc tout de suite. */
-export function playImpact(strength: number): void {
+/** Joue un choc tout de suite ; `first` marque le premier choc du lancer. */
+export function playImpact(strength: number, first: boolean): void {
   const ctx = audio();
   if (ctx !== null && ctx.state === "running") {
-    clack(ctx, ctx.currentTime, strength);
+    clack(ctx, ctx.currentTime, strength, first);
   }
 }
 
@@ -170,7 +172,7 @@ export function playImpacts(impacts: readonly Impact[]): void {
     return;
   }
   const start = ctx.currentTime + 0.02;
-  impacts.slice(0, MAX_IMPACTS).forEach((impact) => {
-    clack(ctx, start + impact.frame * FRAME_SECONDS, impact.strength);
+  impacts.slice(0, MAX_IMPACTS).forEach((impact, index) => {
+    clack(ctx, start + impact.frame * FRAME_SECONDS, impact.strength, index === 0);
   });
 }

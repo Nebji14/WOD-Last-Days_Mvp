@@ -18,6 +18,8 @@ interface AlertsState {
   readonly ring: number;
   noteIncoming(key: ConversationKey, ring: boolean): void;
   markRead(key: ConversationKey): void;
+  /** Fait sonner le chat de celui qui vient d'écrire dans la rubrique du MJ. */
+  ringOwn(): void;
   reset(): void;
 }
 
@@ -38,6 +40,10 @@ export const useChatAlerts = create<AlertsState>()((set) => ({
     set((state) =>
       (state.unread[key] ?? 0) === 0 ? state : { unread: { ...state.unread, [key]: 0 } },
     );
+  },
+
+  ringOwn() {
+    set((state) => ({ ring: state.ring + 1 }));
   },
 
   reset() {

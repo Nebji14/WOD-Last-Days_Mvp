@@ -7,8 +7,8 @@
  * saisie. Déroulé : le panneau s'agrandit vers le haut, avec un onglet par
  * fil (table, rubrique du MJ, échanges privés), les épingles, tout
  * l'historique et les actions sur les messages. Seul le MJ écrit dans sa
- * rubrique ; chacun de ses messages y fait vibrer et sonner le chat des
- * joueurs. Tout message d'un autre fait briller le chat un instant, et un
+ * rubrique ; chacun de ses messages fait vibrer et sonner le chat de toute
+ * la table, le sien compris. Tout message d'un autre fait briller le chat un instant, et un
  * voyant signale les fils non lus.
  */
 import { useEffect, useState } from "react";
@@ -73,6 +73,7 @@ export function ChatPanel({ viewerId, viewerIsGm, gmName, contacts }: ChatPanelP
   const unread = useChatAlerts((state) => state.unread);
   const ping = useChatAlerts((state) => state.ping);
   const markRead = useChatAlerts((state) => state.markRead);
+  const ringOwn = useChatAlerts((state) => state.ringOwn);
   const peers = usePrivateTabs((state) => state.peers);
   const [buzzing, stopBuzzing] = useGmRing();
   const tableMessages = useChatStore((state) => state.messages);
@@ -226,7 +227,13 @@ export function ChatPanel({ viewerId, viewerIsGm, gmName, contacts }: ChatPanelP
         </p>
       ) : (
         <ChatComposer
-          onSend={expanded ? send : sendToTable}
+          onSend={(body) => {
+            // La sonnerie retentit pour toute la table, le MJ qui écrit compris.
+            if (expanded && active === "gm") {
+              ringOwn();
+            }
+            (expanded ? send : sendToTable)(body);
+          }}
           className={expanded ? "mx-3 mb-3 h-10" : "mx-2.5 mb-2.5 h-9"}
         />
       )}

@@ -3,7 +3,8 @@
 /**
  * Musique de la table, pour tous.
  *
- * Le MJ seul commande la lecture : chacun ne règle que son volume, la musique
+ * Le MJ seul commande la lecture, depuis sa fenêtre Musique ou depuis cet
+ * encart (pause, suivant, arrêt) : chacun ne règle que son volume, la musique
  * reste affichée et suit la table. Le navigateur exige un clic avant de jouer
  * du son : chacun l'active une fois. Le lecteur vit hors de la scène mise à
  * l'échelle, car il doit garder une taille minimale et rester visible. Côté
@@ -13,17 +14,18 @@
  * la table est voilée et en pause, et seul le MJ la range. Le même lecteur
  * change de taille, rien n'est rechargé.
  */
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { labels } from "@/shared/i18n";
 import type { RealtimeClient } from "@/shared/realtime/client";
 import { PauseBanner } from "@/shared/ui/PauseBanner";
 
-import { showVideo, skipTrack } from "../api";
+import { skipTrack } from "../api";
 import type { HeardMusic } from "../model";
 import { useDrag } from "../useDrag";
 import { useMusicPlayer } from "../useMusicPlayer";
 import { useTableMusic } from "../useTableMusic";
+import { GmMusicControls } from "./GmMusicControls";
 import { usePersonalVolume } from "../volume";
 
 const PANEL =
@@ -60,6 +62,7 @@ export function TableMusic({ realtime, isGm }: TableMusicProps) {
         <Player heard={heard} title={title} place={place} isGm={isGm} />
       ) : (
         <SoundOff
+          gmControls={isGm ? <GmMusicControls heard={heard} /> : null}
           title={title}
           action={videoShown ? text.watch : text.enable}
           place={place}
@@ -83,13 +86,15 @@ function VideoVeil() {
 }
 
 interface SoundOffProps {
+  /** Commandes du MJ, disponibles même s'il n'a pas encore activé le son. */
+  readonly gmControls: ReactNode;
   readonly title: string;
   readonly action: string;
   readonly place: string;
   readonly onEnable: () => void;
 }
 
-function SoundOff({ title, action, place, onEnable }: SoundOffProps) {
+function SoundOff({ gmControls, title, action, place, onEnable }: SoundOffProps) {
   const text = labels.tableMusic;
 
   return (
@@ -103,6 +108,7 @@ function SoundOff({ title, action, place, onEnable }: SoundOffProps) {
       <button type="button" onClick={onEnable} className={`${ACTION} border-gold`}>
         {action}
       </button>
+      {gmControls}
     </aside>
   );
 }
@@ -170,17 +176,7 @@ function Player({ heard, title, place, isGm }: PlayerProps) {
           }}
           className="accent-gold w-full min-w-0"
         />
-        {isGm && large && (
-          <button
-            type="button"
-            onClick={() => {
-              showVideo(false).catch((error: unknown) => console.warn("Vidéo non rangée", error));
-            }}
-            className="from-blood-from to-blood-to border-blood-line font-display text-ink-bright h-9 cursor-pointer rounded-xs border bg-linear-to-b text-[11px] font-bold tracking-[2.5px] shadow-[0_0_16px_rgb(216_53_44/0.33)] hover:brightness-110"
-          >
-            {text.hideVideo}
-          </button>
-        )}
+        {isGm && <GmMusicControls heard={heard} />}
       </div>
     </aside>
   );

@@ -1,5 +1,6 @@
 """Modèles d'entrée et de sortie des jets de dés."""
 
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,10 +11,9 @@ from app.domain.dice import (
     GM_BONUS_MAX,
     MODIFIER_MAX,
     MODIFIER_MIN,
-    DiceRoll,
     RollKind,
-    roll_detail,
 )
+from app.domain.dice_roll import DiceRoll, roll_detail
 
 _TRAIT_MAX_LENGTH = 32
 
@@ -25,6 +25,8 @@ class RollRequest(BaseModel):
         attribute, second: attribut, puis compétence ou second attribut
             (jet ``pool``).
         trait: Puissance, Finesse ou Résilience (jet ``trait`` d'un PNJ simplifié).
+        traits: plusieurs de ces traits additionnés ; remplace ``trait``.
+        supernatural: l'Avantage surnaturel s'ajoute à la réserve.
         dice: nombre de dés d'un jet libre du MJ.
         entry_id: pouvoir, arme ou atout dont la recette compose la réserve.
         secret: jet du MJ montré au MJ seul.
@@ -39,10 +41,14 @@ class RollRequest(BaseModel):
     attribute: str | None = Field(default=None, max_length=_TRAIT_MAX_LENGTH)
     second: str | None = Field(default=None, max_length=_TRAIT_MAX_LENGTH)
     trait: str | None = Field(default=None, max_length=_TRAIT_MAX_LENGTH)
+    traits: list[Annotated[str, Field(max_length=_TRAIT_MAX_LENGTH)]] = Field(
+        default_factory=list, max_length=3
+    )
     dice: int | None = Field(default=None, ge=1, le=FREE_POOL_MAX)
     entry_id: UUID | None = None
     specialty: bool = False
     willpower: bool = False
+    supernatural: bool = False
     modifier: int = Field(default=0, ge=MODIFIER_MIN, le=MODIFIER_MAX)
     gm_bonus: int = Field(default=0, ge=0, le=GM_BONUS_MAX)
     again: int = Field(default=10, ge=8, le=10)
@@ -70,6 +76,8 @@ class RollResponse(BaseModel):
         specialty: jet sous spécialité.
         doubled: nombre de dés qui ont compté deux réussites.
         portrait: image de la forme qui lance ; ``None`` pour celle du siège.
+        follows: jet complété par ces dés de Volonté.
+        prior_successes: réussites du jet complété.
     """
 
     id: UUID
@@ -92,6 +100,8 @@ class RollResponse(BaseModel):
     total: int | None
     label: str | None = None
     portrait: str | None = None
+    follows: UUID | None = None
+    prior_successes: int = 0
 
     @classmethod
     def from_roll(cls, roll: DiceRoll) -> "RollResponse":

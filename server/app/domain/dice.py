@@ -15,10 +15,7 @@ l'appelant.
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
-from uuid import UUID
 
-from app.domain.accounts import Role
 from app.domain.traits import ATTRIBUTE_NAMES, SKILL_NAMES, SKILLS, Category
 
 DIE_FACES = 10
@@ -47,6 +44,7 @@ class RollKind(StrEnum):
     TRAIT = "trait"  # Puissance, Finesse ou Résilience d'un PNJ simplifié
     FREE = "free"  # réserve libre du MJ
     ENTRY = "entry"  # recette d'un pouvoir, d'une arme ou d'un atout
+    WILLPOWER = "willpower"  # dés de Volonté ajoutés après coup à un jet terminé
 
 
 class Outcome(StrEnum):
@@ -80,6 +78,7 @@ class PoolOptions:
     gm_bonus: int = 0
     again: int = 10
     rote: bool = False
+    supernatural: bool = False
 
 
 def check_options(options: PoolOptions) -> None:
@@ -145,6 +144,11 @@ def bonus_parts(options: PoolOptions, wound_penalty: int) -> list[PoolPart]:
     return parts
 
 
+def supernatural_part(options: PoolOptions, level: int) -> list[PoolPart]:
+    """Avantage surnaturel ajouté à un jet ordinaire, à la demande du MJ."""
+    return [PoolPart("supernatural", level)] if options.supernatural else []
+
+
 def pool_size(parts: list[PoolPart]) -> int:
     """Nombre de dés : la somme des éléments, 0 au minimum (dé de chance)."""
     return max(0, sum(part.value for part in parts))
@@ -199,108 +203,16 @@ def count_successes(stages: list[list[int]], chance: bool, doubled_from: int | N
     return simple + doubled_count(stages, doubled_from)
 
 
-def outcome(stages: list[list[int]], chance: bool, doubled_from: int | None = None) -> Outcome:
-    """Issue du jet : un 1 au premier dé de chance est un échec dramatique."""
-    successes = count_successes(stages, chance, doubled_from)
-    if chance and successes == 0 and stages and stages[0][:1] == [1]:
-        return Outcome.DRAMATIC_FAILURE
+def outcome_of(successes: int) -> Outcome:
+    """Issue d'un total de réussites, sans dé de chance."""
     if successes == 0:
         return Outcome.FAILURE
     return Outcome.EXCEPTIONAL if successes >= EXCEPTIONAL_SUCCESSES else Outcome.SUCCESS
 
 
-@dataclass(frozen=True, slots=True)
-class DiceRoll:
-    """Jet en cours ou terminé, rejoué à l'identique sur tous les écrans.
-
-    Attributs:
-        roller_name: nom du personnage, ou du compte pour un jet libre du MJ.
-        parts: composition de la réserve, affichée telle quelle.
-        chance: réserve vide, lancée comme un dé de chance.
-        stages: faces de chaque vague : le premier lancer, puis les relances.
-        pending: dés qui restent à relancer ; 0 quand le jet est terminé.
-        base: initiative ajoutée au dé, pour un jet d'initiative.
-        secret: jet du MJ, montré au MJ seul.
-        label: nom du pouvoir, de l'arme ou de l'atout lancé.
-        specialty: jet sous spécialité : les dés au seuil comptent double.
-        audible: jet secret dont la table entend les dés sans rien en voir.
-        portrait: image de la forme qui lance ; ``None`` pour celle du siège.
-    """
-
-    id: UUID
-    roller_id: UUID
-    roller_role: Role
-    roller_name: str
-    character_id: UUID | None
-    kind: RollKind
-    parts: list[PoolPart]
-    chance: bool
-    again: int
-    rote: bool
-    secret: bool
-    stages: list[list[int]]
-    pending: int
-    base: int = 0
-    label: str | None = None
-    specialty: bool = False
-    audible: bool = False
-    portrait: str | None = None
-
-    @property
-    def finished(self) -> bool:
-        """Plus aucun dé à relancer."""
-        return self.pending == 0
-
-    @property
-    def doubled_from(self) -> int | None:
-        """Face à partir de laquelle un dé compte double ; ``None`` sans spécialité."""
-        return double_threshold(self.again, self.specialty, self.chance)
-
-    @property
-    def doubled(self) -> int:
-        """Nombre de dés qui ont compté deux réussites."""
-        return doubled_count(self.stages, self.doubled_from)
-
-    @property
-    def successes(self) -> int:
-        """Réussites totales ; sans objet pour l'initiative."""
-        return count_successes(self.stages, self.chance, self.doubled_from)
-
-    @property
-    def total(self) -> int | None:
-        """Résultat d'initiative : la valeur plus le dé ; ``None`` pour les autres jets."""
-        if self.kind is not RollKind.INITIATIVE:
-            return None
-        penalty = sum(part.value for part in self.parts if part.key == "wounds")
-        return self.base + penalty + sum(self.stages[0])
-
-
-def roll_detail(roll: DiceRoll) -> dict[str, Any]:
-    """Détail d'un jet, prêt pour le JSON : rejoué à la table et gardé dans le chat.
-
-    ``outcome`` reste ``None`` tant que le jet n'est pas terminé, et pour l'initiative.
-    """
-    finished_pool = roll.finished and roll.kind is not RollKind.INITIATIVE
-    result = outcome(roll.stages, roll.chance, roll.doubled_from) if finished_pool else None
-    return {
-        "id": str(roll.id),
-        "roller_id": str(roll.roller_id),
-        "roller_role": roll.roller_role.value,
-        "roller_name": roll.roller_name,
-        "character_id": None if roll.character_id is None else str(roll.character_id),
-        "kind": roll.kind.value,
-        "parts": [{"key": part.key, "value": part.value} for part in roll.parts],
-        "chance": roll.chance,
-        "again": roll.again,
-        "rote": roll.rote,
-        "secret": roll.secret,
-        "stages": [list(faces) for faces in roll.stages],
-        "pending": roll.pending,
-        "successes": roll.successes,
-        "specialty": roll.specialty,
-        "doubled": roll.doubled,
-        "outcome": result.value if result is not None else None,
-        "total": roll.total,
-        "label": roll.label,
-        "portrait": roll.portrait,
-    }
+def outcome(stages: list[list[int]], chance: bool, doubled_from: int | None = None) -> Outcome:
+    """Issue du jet : un 1 au premier dé de chance est un échec dramatique."""
+    successes = count_successes(stages, chance, doubled_from)
+    if chance and successes == 0 and stages and stages[0][:1] == [1]:
+        return Outcome.DRAMATIC_FAILURE
+    return outcome_of(successes)

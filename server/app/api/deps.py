@@ -26,6 +26,7 @@ from app.services.google_auth import GoogleAuthService
 from app.services.google_link import GoogleLinkService
 from app.services.image_table import ImageTableService
 from app.services.images import ImageService
+from app.services.initiative import InitiativeService
 from app.services.music import MusicService
 from app.services.music_catalog import MusicCatalog
 from app.services.music_suggestions import MusicSuggestionService
@@ -67,6 +68,7 @@ class Container:
     dice_service: DiceService
     music_catalog: MusicCatalog
     gif_search: GifSearchService
+    initiative_service: InitiativeService
     music_suggestions: MusicSuggestionService
     music_service: MusicService
     playlist_service: PlaylistService

@@ -1,7 +1,8 @@
 /** Jet de dés tel qu'il arrive du serveur, et lecture de ses faces. */
 import { isRecord } from "@/shared/api/client";
 
-export type RollKind = "pool" | "initiative" | "consciousness" | "trait" | "free" | "entry";
+export type RollKind =
+  "pool" | "initiative" | "consciousness" | "trait" | "free" | "entry" | "willpower";
 export type Outcome = "dramatic_failure" | "failure" | "success" | "exceptional";
 
 export interface RollPart {
@@ -36,6 +37,10 @@ export interface Roll {
   readonly label?: string | null;
   /** Image de la forme qui lance ; absente, c'est celle du siège. */
   readonly portrait?: string | null;
+  /** Jet complété par ces dés de Volonté ajoutés après coup. */
+  readonly follows?: string | null;
+  /** Réussites du jet complété, ajoutées à celles de la Volonté. */
+  readonly prior_successes?: number;
 }
 
 const SUCCESS_THRESHOLD = 8;
@@ -46,7 +51,11 @@ const KINDS: readonly RollKind[] = [
   "trait",
   "free",
   "entry",
+  "willpower",
 ];
+
+/** Jets auxquels la Volonté peut encore s'ajouter, comme le serveur en décide. */
+const WILLPOWER_FOLLOWABLE: readonly RollKind[] = ["pool", "trait", "entry"];
 
 function isFaces(value: unknown): value is readonly number[] {
   return Array.isArray(value) && value.every((face) => typeof face === "number");
@@ -95,5 +104,16 @@ export function poolSize(parts: readonly RollPart[]): number {
   return Math.max(
     0,
     parts.reduce((sum, part) => sum + part.value, 0),
+  );
+}
+
+/** La Volonté peut s'ajouter après coup : jet de réserve terminé, sans Volonté ni dé de chance. */
+export function acceptsWillpower(roll: Roll): boolean {
+  return (
+    WILLPOWER_FOLLOWABLE.includes(roll.kind) &&
+    roll.pending === 0 &&
+    !roll.chance &&
+    roll.character_id !== null &&
+    roll.parts.every((part) => part.key !== "willpower")
   );
 }

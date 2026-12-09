@@ -27,6 +27,17 @@
   --animate-image-grow: image-grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both;
   --animate-unread-glow: unread-glow 1.4s ease-in-out infinite;
   --animate-phone-buzz: phone-buzz 0.9s linear 2;
+  --animate-offer-drain: offer-drain 20s linear both;
+}
+
+/* Délai pour ajouter la Volonté : la barre se vide de droite à gauche. */
+@keyframes offer-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 /* Voyant des messages non lus : il respire pour attirer l'œil sans clignoter. */

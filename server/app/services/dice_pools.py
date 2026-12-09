@@ -2,7 +2,8 @@
 
 Attribut et compétence choisis sur la fiche, recette d'un pouvoir, d'une arme
 ou d'un atout, initiative, jet pour rester conscient, traits d'un PNJ
-simplifié : le malus de blessure et le malus ou bonus du MJ s'y ajoutent.
+simplifié (un ou plusieurs) : le malus de blessure, le malus ou bonus du MJ
+et, sur demande, l'Avantage surnaturel s'y ajoutent.
 """
 
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from app.domain.dice import (
     RollKind,
     bonus_parts,
     pool_parts,
+    supernatural_part,
 )
 from app.domain.recipes import RollRecipe, recipe_parts
 from app.domain.wounds import wound_penalty
@@ -33,6 +35,7 @@ class RollInput:
     attribute: str | None = None
     second: str | None = None
     trait: str | None = None
+    traits: tuple[str, ...] = ()
     dice: int | None = None
     entry_id: UUID | None = None
     secret: bool = False
@@ -64,6 +67,8 @@ def compose_pool(
         if recipe is None:
             raise DiceRuleError("recipe")
         parts = recipe_parts(recipe, sheet.traits, character.supernatural_level, entry)
+        if all(part.key != "supernatural" for part in parts):
+            parts = [*parts, *supernatural_part(options, character.supernatural_level)]
         return [*parts, *bonus_parts(options, penalty)], 0
     reflex = request.kind in (RollKind.INITIATIVE, RollKind.CONSCIOUSNESS)
     if reflex and (options.willpower or options.specialty):
@@ -77,12 +82,23 @@ def compose_pool(
         adjust = PoolOptions(modifier=options.modifier, gm_bonus=options.gm_bonus)
         return [stamina, *bonus_parts(adjust, 0)], 0
     if request.kind is RollKind.TRAIT:
-        profile = character.npc
-        if profile is None or not profile.is_simplified or request.trait not in NPC_TRAITS:
-            raise DiceRuleError("trait")
-        value = getattr(profile, request.trait) or 0
-        return [PoolPart(request.trait, value), *bonus_parts(options, penalty)], 0
+        return [*npc_trait_parts(character, request), *bonus_parts(options, penalty)], 0
     if character.npc is not None and character.npc.is_simplified:
         raise DiceRuleError("trait")
     attribute = request.attribute or ""
-    return pool_parts(sheet.traits, attribute, request.second, options, penalty), 0
+    parts = pool_parts(sheet.traits, attribute, request.second, options, penalty)
+    return [*parts, *supernatural_part(options, character.supernatural_level)], 0
+
+
+def npc_trait_parts(character: Character, request: RollInput) -> list[PoolPart]:
+    """Puissance, Finesse et Résilience choisies pour le jet d'un PNJ simplifié.
+
+    Raises:
+        DiceRuleError: hors PNJ simplifié, pour un trait inconnu ou répété.
+    """
+    profile = character.npc
+    names = request.traits or ((request.trait,) if request.trait is not None else ())
+    valid = names and len(set(names)) == len(names) and all(n in NPC_TRAITS for n in names)
+    if profile is None or not profile.is_simplified or not valid:
+        raise DiceRuleError("trait")
+    return [PoolPart(name, getattr(profile, name) or 0) for name in names]

@@ -18,11 +18,18 @@ import type { Seat } from "@/features/table/state";
 import { fill, labels } from "@/shared/i18n";
 
 import { rerollDice } from "../api";
-import { describeParts, doubledLabel, resultLabel, successesLabel } from "../format";
-import { isSuccess, type Roll } from "../model";
+import {
+  describeParts,
+  doubledLabel,
+  resultLabel,
+  successesLabel,
+  willpowerTotalLabel,
+} from "../format";
+import { acceptsWillpower, isSuccess, type Roll } from "../model";
 import { rollerPortrait } from "../rollerPortrait";
 import { useDiceStore } from "../store";
 import type { DieStyle } from "../three/materials";
+import { useWillpowerOffer } from "../willpowerOffer";
 
 const DiceScene = dynamic(() => import("../three/DiceScene"), { ssr: false });
 
@@ -102,9 +109,13 @@ function RollPlayer({ roll, viewerId, portrait }: RollPlayerProps) {
     if (!final) {
       return;
     }
+    // Le lanceur peut encore ajouter sa Volonté, s'il ne l'a pas déjà mise.
+    if (roll.roller_id === viewerId && acceptsWillpower(roll)) {
+      useWillpowerOffer.getState().offer(roll);
+    }
     const timer = window.setTimeout(() => done(roll.id), FINAL_HOLD_MS);
     return () => window.clearTimeout(timer);
-  }, [final, done, roll.id]);
+  }, [final, done, roll, viewerId]);
 
   const throwSpec = useMemo(
     () =>
@@ -190,6 +201,11 @@ function RollPlayer({ roll, viewerId, portrait }: RollPlayerProps) {
           {final && roll.total === null && roll.outcome !== "failure" && (
             <p className="text-ink-bright text-3xl font-bold [text-shadow:0_2px_8px_rgb(0_0_0/0.95)]">
               {successesLabel(roll.successes)}
+            </p>
+          )}
+          {final && willpowerTotalLabel(roll) !== null && (
+            <p className="text-gold text-3xl font-bold [text-shadow:0_2px_8px_rgb(0_0_0/0.95)]">
+              {willpowerTotalLabel(roll)}
             </p>
           )}
           {final && doubledLabel(roll) !== null && (

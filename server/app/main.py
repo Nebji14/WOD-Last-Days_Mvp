@@ -19,6 +19,7 @@ from app.api import (
     google_auth,
     health,
     images,
+    initiative,
     music,
     npcs,
     players,
@@ -70,6 +71,7 @@ from app.services.google_auth import GoogleAuthService
 from app.services.google_link import GoogleLinkService
 from app.services.image_table import ImageTableService
 from app.services.images import ImageService
+from app.services.initiative import InitiativeService
 from app.services.music import MusicService
 from app.services.music_catalog import MusicCatalog
 from app.services.music_suggestions import MusicSuggestionService
@@ -127,6 +129,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             chat_repository = PgChatRepository(pool)
             chat_service = ChatService(chat_repository, hub)
             music_service = MusicService(hub)
+            initiative_service = InitiativeService(hub)
             app.state.container = Container(
                 settings=settings,
                 auth_service=AuthService(
@@ -190,8 +193,10 @@ def create_app(settings: Settings | None = None, container: Container | None = N
                     chat_service,
                     auto_reroll_seconds=_AUTO_REROLL_SECONDS,
                     shown_portraits=shown_portraits,
+                    initiative=initiative_service,
                 ),
                 music_catalog=MusicCatalog(YouTubeGateway(settings, http_client)),
+                initiative_service=initiative_service,
                 gif_search=GifSearchService(GiphyGateway(settings, http_client)),
                 music_suggestions=MusicSuggestionService(ItunesGateway(http_client)),
                 music_service=music_service,
@@ -225,6 +230,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(account.router)
     app.include_router(chat.router)
     app.include_router(dice.router)
+    app.include_router(initiative.router)
     app.include_router(characters.router)
     app.include_router(sheet_items.router)
     app.include_router(resources.router)

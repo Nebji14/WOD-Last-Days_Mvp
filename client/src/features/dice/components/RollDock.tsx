@@ -5,8 +5,9 @@
  *
  * Il montre la réserve composée par les clics sur la fiche (malus de blessure
  * compris), les options (spécialité laissée au jugement du MJ, volonté, malus
- * ou bonus annoncé par le MJ, relance, action assurée, jet secret pour le MJ)
- * et les jets en un clic : initiative et jet pour rester conscient.
+ * ou bonus annoncé par le MJ, relance, action assurée, jet secret pour le MJ,
+ * Avantage surnaturel sur demande du MJ) et les jets en un clic : initiative,
+ * et jet pour rester conscient hors PNJ simplifié.
  */
 import { useState } from "react";
 
@@ -42,7 +43,7 @@ export function RollDock({ character, sheet, choice, onChoice, isGm }: RollDockP
   const parts = previewParts(character, sheet, choice);
   const size = poolSize(parts);
   const simplified = character.npc?.model === "simplified";
-  const ready = choice.attribute !== null || choice.trait !== null;
+  const ready = choice.attribute !== null || choice.traits.length > 0;
   const set = (change: Partial<RollChoice>) => onChoice({ ...choice, ...change });
   const target = { character_id: character.id, sheet_id: sheet.id };
 
@@ -66,13 +67,14 @@ export function RollDock({ character, sheet, choice, onChoice, isGm }: RollDockP
   function rollChoice(): void {
     void send(
       {
-        kind: choice.trait === null ? "pool" : "trait",
+        kind: choice.traits.length === 0 ? "pool" : "trait",
         ...target,
         attribute: choice.attribute ?? undefined,
         second: choice.second ?? undefined,
-        trait: choice.trait ?? undefined,
+        traits: choice.traits.length === 0 ? undefined : choice.traits,
         specialty: choice.specialty,
         willpower: choice.willpower,
+        supernatural: !simplified && choice.supernatural,
         modifier: -choice.malus,
         gm_bonus: choice.bonus,
         again: choice.again,
@@ -127,6 +129,16 @@ export function RollDock({ character, sheet, choice, onChoice, isGm }: RollDockP
           />
           {text.willpower}
         </label>
+        {!simplified && (
+          <label className={OPTION} title={text.supernaturalHint}>
+            <input
+              type="checkbox"
+              checked={choice.supernatural}
+              onChange={() => set({ supernatural: !choice.supernatural })}
+            />
+            {fill(text.supernatural, { level: character.supernatural_level })}
+          </label>
+        )}
         <GmAdjust
           malus={choice.malus}
           bonus={choice.bonus}
@@ -187,16 +199,16 @@ export function RollDock({ character, sheet, choice, onChoice, isGm }: RollDockP
         >
           {text.roll}
         </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void send({ kind: "initiative", ...target }, false)}
+          className={SMALL_BUTTON}
+        >
+          {text.initiative}
+        </button>
         {!simplified && (
           <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void send({ kind: "initiative", ...target }, false)}
-              className={SMALL_BUTTON}
-            >
-              {text.initiative}
-            </button>
             <button
               type="button"
               title={text.consciousnessHint}

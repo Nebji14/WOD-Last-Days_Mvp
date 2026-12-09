@@ -29,6 +29,7 @@ async def roll(
         gm_bonus=payload.gm_bonus,
         again=payload.again,
         rote=payload.rote,
+        supernatural=payload.supernatural,
     )
     request = RollInput(
         kind=payload.kind,
@@ -38,6 +39,7 @@ async def roll(
         attribute=payload.attribute,
         second=payload.second,
         trait=payload.trait,
+        traits=tuple(payload.traits),
         dice=payload.dice,
         entry_id=payload.entry_id,
         secret=payload.secret,
@@ -51,3 +53,11 @@ async def roll(
 async def reroll(roll_id: UUID, account: CurrentAccount, container: ContainerDep) -> RollResponse:
     """Relance les dés en attente (10, ou 9 et 8 avec les options)."""
     return RollResponse.from_roll(await container.dice_service.reroll(account, roll_id))
+
+
+@router.post("/rolls/{roll_id}/willpower", dependencies=[RollLimit])
+async def add_willpower(
+    roll_id: UUID, account: CurrentAccount, container: ContainerDep
+) -> RollResponse:
+    """Ajoute après coup trois dés de Volonté au jet qu'on vient de terminer."""
+    return RollResponse.from_roll(await container.dice_service.add_willpower(account, roll_id))

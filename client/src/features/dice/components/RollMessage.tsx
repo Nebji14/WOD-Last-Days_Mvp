@@ -2,7 +2,13 @@
  * Jet de dés dans le chat : qui a lancé, la réserve, les faces de chaque
  * vague (réussites en or, dés comptés double marqués) et le résultat.
  */
-import { describeParts, doubledLabel, resultLabel, successesLabel } from "../format";
+import {
+  describeParts,
+  doubledLabel,
+  resultLabel,
+  successesLabel,
+  willpowerTotalLabel,
+} from "../format";
 import { isDoubled, isSuccess, type Roll } from "../model";
 
 const FACE =
@@ -45,6 +51,9 @@ export function RollMessage({ roll }: { readonly roll: Roll }) {
         {counted && roll.outcome === "exceptional" && ` · ${successesLabel(roll.successes)}`}
       </span>
       {counted && doubled !== null && <span className="text-gold text-sm italic">{doubled}</span>}
+      {willpowerTotalLabel(roll) !== null && (
+        <span className="text-gold text-sm italic">{willpowerTotalLabel(roll)}</span>
+      )}
     </span>
   );
 }

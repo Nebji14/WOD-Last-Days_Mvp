@@ -45,7 +45,7 @@ function OfferCard({ rollId }: { readonly rollId: string }) {
     <aside
       role="alertdialog"
       aria-label={text.willpowerOffer}
-      className="animate-toast-in border-gold bg-night fixed bottom-28 left-1/2 z-[65] flex w-[340px] -translate-x-1/2 flex-col gap-2 overflow-hidden rounded-md border px-4 pt-3 pb-0 shadow-[0_0_30px_rgb(201_176_106/0.35),0_12px_30px_rgb(0_0_0/0.8)]"
+      className="animate-toast-in border-gold bg-night fixed top-[112px] left-1/2 z-[65] flex w-[340px] -translate-x-1/2 flex-col gap-2 overflow-hidden rounded-md border px-4 pt-3 pb-0 shadow-[0_0_30px_rgb(201_176_106/0.35),0_12px_30px_rgb(0_0_0/0.8)]"
     >
       <p className="font-display text-gold text-[12px] font-bold tracking-[2.5px]">
         {text.willpowerOffer}

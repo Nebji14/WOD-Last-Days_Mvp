@@ -40,7 +40,7 @@ export function GmSeat({ gm, onlinePlayers, isViewer }: GmSeatProps) {
       ) : (
         <ZoomablePortrait
           portrait={gm.portrait}
-          name={text.initials}
+          name={gm.displayName ?? text.title}
           className="ring-copper absolute top-[18px] left-[18px] size-[68px] text-2xl shadow-[0_0_14px_rgb(183_119_77/0.4)] ring-2"
         />
       )}

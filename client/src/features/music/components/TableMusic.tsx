@@ -5,8 +5,8 @@
  *
  * Le MJ seul commande la lecture, depuis sa fenêtre Musique ou depuis cet
  * encart (pause, suivant, arrêt) : chacun ne règle que son volume, la musique
- * reste affichée et suit la table. Le navigateur exige un clic avant de jouer
- * du son : chacun l'active une fois. Le lecteur vit hors de la scène mise à
+ * reste affichée et suit la table. Elle démarre seule ; si le navigateur
+ * refuse le son, il vient au premier clic sur la page. Le lecteur vit hors de la scène mise à
  * l'échelle, car il doit garder une taille minimale et rester visible. Côté
  * joueur, l'encart est réduit et n'annonce pas le morceau.
  *
@@ -14,7 +14,7 @@
  * la table est voilée et en pause, et seul le MJ la range. Le même lecteur
  * change de taille, rien n'est rechargé.
  */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { labels } from "@/shared/i18n";
 import type { RealtimeClient } from "@/shared/realtime/client";
@@ -22,7 +22,7 @@ import { PauseBanner } from "@/shared/ui/PauseBanner";
 
 import { skipTrack } from "../api";
 import type { HeardMusic } from "../model";
-import { useDrag } from "../useDrag";
+import { useDrag } from "@/shared/ui/useDrag";
 import { useMusicPlayer } from "../useMusicPlayer";
 import { useTableMusic } from "../useTableMusic";
 import { GmMusicControls } from "./GmMusicControls";
@@ -33,8 +33,6 @@ const PANEL =
 /** Vidéo en grand au centre ; la largeur suit la hauteur pour ne pas déborder. */
 const LARGE =
   "inset-0 m-auto h-fit min-w-[202px] w-[min(960px,calc(100vw-32px),calc((100vh-200px)*16/9))]";
-const ACTION =
-  "font-display text-ink flex-1 cursor-pointer rounded-xs border px-2 py-1.5 text-[10px] font-bold tracking-[2px] hover:brightness-125";
 
 interface TableMusicProps {
   readonly realtime: RealtimeClient | null;
@@ -43,7 +41,6 @@ interface TableMusicProps {
 
 export function TableMusic({ realtime, isGm }: TableMusicProps) {
   const heard = useTableMusic(realtime);
-  const [enabled, setEnabled] = useState(false);
 
   if (heard === null || heard.now.track === null) {
     return null;
@@ -58,17 +55,7 @@ export function TableMusic({ realtime, isGm }: TableMusicProps) {
   return (
     <>
       {videoShown && <VideoVeil />}
-      {enabled ? (
-        <Player heard={heard} title={title} place={place} isGm={isGm} />
-      ) : (
-        <SoundOff
-          gmControls={isGm ? <GmMusicControls heard={heard} /> : null}
-          title={title}
-          action={videoShown ? text.watch : text.enable}
-          place={place}
-          onEnable={() => setEnabled(true)}
-        />
-      )}
+      <Player heard={heard} title={title} place={place} isGm={isGm} />
     </>
   );
 }
@@ -85,34 +72,6 @@ function VideoVeil() {
   );
 }
 
-interface SoundOffProps {
-  /** Commandes du MJ, disponibles même s'il n'a pas encore activé le son. */
-  readonly gmControls: ReactNode;
-  readonly title: string;
-  readonly action: string;
-  readonly place: string;
-  readonly onEnable: () => void;
-}
-
-function SoundOff({ gmControls, title, action, place, onEnable }: SoundOffProps) {
-  const text = labels.tableMusic;
-
-  return (
-    <aside aria-label={text.label} className={`${PANEL} ${place} flex flex-col gap-2 p-3`}>
-      <p className="truncate text-[16px]" title={title}>
-        <span aria-hidden="true" className="text-gold">
-          ♪{" "}
-        </span>
-        {title}
-      </p>
-      <button type="button" onClick={onEnable} className={`${ACTION} border-gold`}>
-        {action}
-      </button>
-      {gmControls}
-    </aside>
-  );
-}
-
 interface PlayerProps {
   readonly heard: HeardMusic;
   readonly title: string;
@@ -126,7 +85,7 @@ function Player({ heard, title, place, isGm }: PlayerProps) {
   const [volume, setVolume] = usePersonalVolume();
   const { panel, handlers, reset } = useDrag();
   const large = heard.now.videoShown;
-  const failed = useMusicPlayer({
+  const { failed, muted } = useMusicPlayer({
     container,
     heard,
     volume,
@@ -159,6 +118,11 @@ function Player({ heard, title, place, isGm }: PlayerProps) {
           large ? "aspect-video" : "h-[200px]"
         }`}
       />
+      {muted && (
+        <p role="status" className="text-gold animate-pulse px-3 pt-2 text-sm italic">
+          🔇 {text.muted}
+        </p>
+      )}
       {failed && (
         <p role="status" className="text-danger px-3 pt-2 text-sm italic">
           {text.failed}

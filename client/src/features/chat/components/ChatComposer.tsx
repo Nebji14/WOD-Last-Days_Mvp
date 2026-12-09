@@ -23,9 +23,10 @@ interface ChatComposerProps {
 }
 
 const TOOL =
-  "text-ink-muted hover:text-ink cursor-pointer px-1.5 text-[15px] leading-none transition";
+  "text-ink-muted hover:text-ink hover:bg-white/10 flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-sm px-1 text-[17px] leading-none transition";
+/** Choix posés au-dessus du chat, alignés sur son bord droit, quelle que soit sa taille. */
 const POPOVER =
-  "border-line inset-auto right-4 bottom-[64px] m-0 rounded-md border bg-[rgb(20_16_13/0.98)] p-0 shadow-[0_10px_30px_rgb(0_0_0/0.8)]";
+  "border-gold/40 inset-auto right-4 bottom-[64px] m-0 overflow-hidden rounded-lg border bg-[rgb(20_16_13/0.98)] p-0 shadow-[0_14px_40px_rgb(0_0_0/0.85)]";
 
 export function ChatComposer({ onSend, className }: ChatComposerProps) {
   const text = labels.chat;
@@ -69,7 +70,7 @@ export function ChatComposer({ onSend, className }: ChatComposerProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className={`border-line bg-panel focus-within:border-gold flex shrink-0 items-center rounded-xs border ${className}`}
+      className={`border-line bg-panel focus-within:border-gold flex shrink-0 items-center gap-0.5 rounded-md border pr-1 ${className}`}
     >
       <input
         ref={input}
@@ -96,15 +97,17 @@ export function ChatComposer({ onSend, className }: ChatComposerProps) {
         popoverTarget={gifId}
         title={text.gifTitle}
         aria-label={text.gifTitle}
-        className={`${TOOL} font-display text-[10px] font-bold tracking-[1px]`}
+        className={`${TOOL} font-display border-line border text-[9px] font-bold tracking-[1px]`}
       >
         GIF
       </button>
       <button
         type="submit"
-        className="font-display text-copper hover:text-copper-light cursor-pointer px-2.5 text-[10px] font-bold tracking-[2px]"
+        aria-label={text.send}
+        title={text.send}
+        className="text-copper hover:text-copper-light hover:bg-white/10 flex h-7 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[16px] transition"
       >
-        {text.send}
+        ➤
       </button>
       <div ref={emojiPanel} id={emojiId} popover="auto" className={POPOVER}>
         <EmojiPicker onPick={insertEmoji} />

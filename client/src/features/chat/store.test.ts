@@ -25,6 +25,7 @@ function message(position: number, body: string): ChatMessage {
     isNotice: false,
     channel: "table",
     pinned: false,
+    recipientId: null,
   };
 }
 

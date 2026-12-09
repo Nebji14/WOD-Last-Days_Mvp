@@ -3,10 +3,11 @@
 /**
  * Synchronisation du chat avec le serveur.
  *
- * - Chaque événement `chat.message` met à jour le message concerné, dans sa
- *   rubrique : création, modification ou suppression. Un message nouveau d'un
- *   autre participant allume le voyant de sa rubrique ; celui du MJ dans sa
- *   rubrique fait aussi sonner le chat des joueurs.
+ * - Chaque événement `chat.message` met à jour le message concerné, dans son
+ *   fil : création, modification ou suppression. Un message nouveau d'un
+ *   autre participant allume le voyant de son fil ; celui du MJ dans sa
+ *   rubrique fait aussi sonner le chat des joueurs. Un message privé reçu
+ *   ouvre l'onglet de son auteur.
  * - Un participant qui change de nom affiché est renommé sur ses messages.
  * - Le nom d'un compte supprimé disparaît de ses messages.
  * - À chaque (re)connexion, les messages récents et les épingles sont rechargés
@@ -17,32 +18,33 @@ import { useEffect } from "react";
 import type { RealtimeClient, RealtimeStatus } from "@/shared/realtime/client";
 
 import { useChatAlerts } from "./alerts";
-import {
-  CHANNELS,
-  type ChatMessage,
-  parseMessage,
-  parseRemovedAccount,
-  parseRenamedAccount,
-} from "./api";
+import { type ChatMessage, parseMessage, parseRemovedAccount, parseRenamedAccount } from "./api";
+import { type ConversationKey, conversationOf, peerOf } from "./conversation";
 import { usePinsStore } from "./pinsStore";
-import { chatStoreOf } from "./store";
+import { usePrivateTabs } from "./privateTabs";
+import { chatStoreOf, knownConversations } from "./store";
 
 const PENDING_RETRY_MS = 5000;
 
 /** Range un message reçu et signale sa nouveauté au lecteur. */
 function receive(message: ChatMessage, viewerId: string, viewerIsGm: boolean): void {
-  const store = chatStoreOf(message.channel).getState();
+  const key = conversationOf(message, viewerId);
+  const store = chatStoreOf(key).getState();
   const isNew = !store.messages.some((known) => known.id === message.id);
   store.upsert(message);
   usePinsStore.getState().noteMessage(message);
   if (isNew && message.deletedBy === null && message.author.id !== viewerId) {
+    const peer = peerOf(key);
+    if (peer !== null) {
+      usePrivateTabs.getState().open(peer);
+    }
     const ring = message.channel === "gm" && !viewerIsGm;
-    useChatAlerts.getState().noteIncoming(message.channel, ring);
+    useChatAlerts.getState().noteIncoming(key, ring);
   }
 }
 
-function forEachChannel(action: (channel: (typeof CHANNELS)[number]) => void): void {
-  CHANNELS.forEach(action);
+function forEachChannel(action: (key: ConversationKey) => void): void {
+  knownConversations().forEach(action);
 }
 
 export function useChatSync(
@@ -81,6 +83,7 @@ export function useChatSync(
       unsubscribeRemoval();
       forEachChannel((channel) => chatStoreOf(channel).getState().reset());
       usePinsStore.getState().reset();
+      usePrivateTabs.getState().reset();
       useChatAlerts.getState().reset();
     };
   }, [realtime, viewerId, viewerIsGm]);

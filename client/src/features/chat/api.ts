@@ -2,10 +2,8 @@
 import { parseRoll, type Roll } from "@/features/dice/model";
 import { ApiError, apiRequest, isRecord } from "@/shared/api/client";
 
-/** Rubrique du chat : la table, ou les messages du MJ à tous. */
-export type Channel = "table" | "gm";
-
-export const CHANNELS: readonly Channel[] = ["table", "gm"];
+/** Rubrique du chat : la table, les messages du MJ à tous, ou un échange privé à deux. */
+export type Channel = "table" | "gm" | "private";
 
 export interface ChatMessage {
   readonly id: string;
@@ -30,6 +28,8 @@ export interface ChatMessage {
   readonly channel: Channel;
   /** Épinglé par le MJ pour toute la table. */
   readonly pinned: boolean;
+  /** Destinataire d'un message privé, `null` ailleurs. */
+  readonly recipientId: string | null;
 }
 
 export interface HistoryPage {
@@ -40,6 +40,10 @@ export interface HistoryPage {
 }
 
 export const MESSAGE_MAX_LENGTH = 2000;
+
+function parseChannel(value: unknown): Channel {
+  return value === "gm" || value === "private" ? value : "table";
+}
 
 function isRole(value: unknown): value is "player" | "gm" {
   return value === "player" || value === "gm";
@@ -90,8 +94,9 @@ export function parseMessage(data: unknown): ChatMessage | null {
     deletedBy: data.deleted_by,
     roll: data.roll === undefined || data.roll === null ? null : parseRoll(data.roll),
     isNotice: typeof data.notice === "string",
-    channel: data.channel === "gm" ? "gm" : "table",
+    channel: parseChannel(data.channel),
     pinned: data.pinned === true,
+    recipientId: typeof data.recipient_id === "string" ? data.recipient_id : null,
   };
 }
 
@@ -110,9 +115,18 @@ function parseHistory(data: unknown): HistoryPage {
   return { messages: data.messages.map(requireMessage), hasMore: data.has_more };
 }
 
-/** Charge une page d'historique d'une rubrique : la plus récente, ou celle qui précède `before`. */
-export function fetchHistory(channel: Channel, before?: number): Promise<HistoryPage> {
-  const query = new URLSearchParams({ channel });
+/** Rubrique, et interlocuteur d'un échange privé. */
+export interface Target {
+  readonly channel: Channel;
+  readonly peerId?: string;
+}
+
+/** Charge une page d'historique d'un fil : la plus récente, ou celle qui précède `before`. */
+export function fetchHistory(target: Target, before?: number): Promise<HistoryPage> {
+  const query = new URLSearchParams({ channel: target.channel });
+  if (target.peerId !== undefined) {
+    query.set("peer", target.peerId);
+  }
   if (before !== undefined) {
     query.set("before", String(before));
   }
@@ -126,11 +140,16 @@ export function fetchHistory(channel: Channel, before?: number): Promise<History
 export function sendMessage(
   clientToken: string,
   body: string,
-  channel: Channel,
+  target: Target,
 ): Promise<ChatMessage> {
   return apiRequest("/api/chat/messages", {
     method: "POST",
-    body: { client_token: clientToken, body, channel },
+    body: {
+      client_token: clientToken,
+      body,
+      channel: target.channel,
+      recipient_id: target.peerId,
+    },
     parse: requireMessage,
   });
 }

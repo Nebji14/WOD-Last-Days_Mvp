@@ -12,13 +12,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { errorLabel, labels } from "@/shared/i18n";
 
-import type { Channel, ChatMessage } from "../api";
+import type { ChatMessage } from "../api";
+import type { ConversationKey } from "../conversation";
 import { chatStoreOf, type PendingMessage } from "../store";
 import { buildTimeline } from "../timeline";
 import { MessageRow } from "./MessageRow";
 
 interface ChatHistoryProps {
-  readonly channel: Channel;
+  readonly channel: ConversationKey;
   readonly messages: readonly ChatMessage[];
   readonly pending: readonly PendingMessage[];
   readonly viewerId: string;
@@ -33,7 +34,7 @@ function PendingRow({
   channel,
 }: {
   readonly item: PendingMessage;
-  readonly channel: Channel;
+  readonly channel: ConversationKey;
 }) {
   const text = labels.chat;
   return (
@@ -161,10 +162,13 @@ export function ChatHistory({
               key={item.key}
               message={item.message}
               canModerate={
-                viewerIsGm || (!item.message.isNotice && item.message.author.id === viewerId)
+                item.message.author.id === viewerId
+                  ? !item.message.isNotice
+                  : viewerIsGm && item.message.channel !== "private"
               }
               interactive
               viewerIsGm={viewerIsGm}
+              viewerId={viewerId}
             />
           ),
         )}

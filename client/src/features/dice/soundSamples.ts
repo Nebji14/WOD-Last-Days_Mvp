@@ -1,40 +1,37 @@
 /**
- * Enregistrements facultatifs de chocs de dés.
+ * Enregistrement d'un lancer de dés (`public/sounds/dice/roll.mp3`).
  *
- * Des fichiers déposés dans `public/sounds/dice/` (`impact-1.ogg` à
- * `impact-4.ogg`, sons libres de droits) remplacent le son synthétisé. S'ils
- * manquent, rien n'est signalé : la synthèse prend le relais.
+ * Il couvre le fracas du début d'un lancer ; les chocs suivants restent
+ * synthétisés. S'il manque, rien n'est signalé : la synthèse prend le relais.
  */
-const SAMPLE_URLS = [1, 2, 3, 4].map((index) => `/sounds/dice/impact-${index}.ogg`);
+const ROLL_URL = "/sounds/dice/roll.mp3";
+/** Silence au début du fichier, sauté pour coller au premier choc. */
+export const ROLL_OFFSET = 0.45;
+/** Le fichier est enregistré bas : il est rehaussé, puis limité. */
+export const ROLL_GAIN = 2.6;
 
-let loading: Promise<readonly AudioBuffer[]> | null = null;
-let samples: readonly AudioBuffer[] = [];
+let loading: Promise<AudioBuffer | null> | null = null;
+let recording: AudioBuffer | null = null;
 
-async function loadOne(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+async function loadRoll(ctx: AudioContext): Promise<AudioBuffer | null> {
   try {
-    const response = await fetch(url);
-    if (!response.ok) {
-      return null;
-    }
-    return await ctx.decodeAudioData(await response.arrayBuffer());
+    const response = await fetch(ROLL_URL);
+    return response.ok ? await ctx.decodeAudioData(await response.arrayBuffer()) : null;
   } catch {
     // Fichier absent ou illisible : la synthèse le remplace.
     return null;
   }
 }
 
-/** Charge les enregistrements une seule fois, en arrière-plan. */
+/** Charge l'enregistrement une seule fois, en arrière-plan. */
 export function loadSamples(ctx: AudioContext): void {
-  loading ??= Promise.all(SAMPLE_URLS.map((url) => loadOne(ctx, url))).then((buffers) => {
-    samples = buffers.filter((buffer): buffer is AudioBuffer => buffer !== null);
-    return samples;
+  loading ??= loadRoll(ctx).then((buffer) => {
+    recording = buffer;
+    return buffer;
   });
 }
 
-/** Un enregistrement au hasard, ou `null` s'il n'y en a aucun. */
-export function pickSample(): AudioBuffer | null {
-  if (samples.length === 0) {
-    return null;
-  }
-  return samples[Math.floor(Math.random() * samples.length)] ?? null;
+/** L'enregistrement du lancer, ou `null` s'il n'est pas (encore) chargé. */
+export function rollRecording(): AudioBuffer | null {
+  return recording;
 }

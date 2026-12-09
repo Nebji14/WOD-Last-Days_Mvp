@@ -1,20 +1,23 @@
 "use client";
 
 /**
- * Chat de la table, avec la rubrique des messages du MJ.
+ * Chat de la table, avec la rubrique des messages du MJ et les échanges privés.
  *
  * Replié : en bas à droite, avec les derniers messages de la table et la
- * saisie. Déroulé : le panneau s'agrandit vers le haut, montre les épingles,
- * tout l'historique et les actions sur les messages, avec un onglet par
- * rubrique. Seul le MJ écrit dans sa rubrique ; chacun de ses messages y fait
- * vibrer et sonner le chat des joueurs. Un voyant signale les messages non lus.
+ * saisie. Déroulé : le panneau s'agrandit vers le haut, avec un onglet par
+ * fil (table, rubrique du MJ, échanges privés), les épingles, tout
+ * l'historique et les actions sur les messages. Seul le MJ écrit dans sa
+ * rubrique ; chacun de ses messages y fait vibrer et sonner le chat des
+ * joueurs. Tout message d'un autre fait briller le chat un instant, et un
+ * voyant signale les fils non lus.
  */
 import { useEffect, useState } from "react";
 
 import { fill, labels } from "@/shared/i18n";
 
-import { useChatAlerts } from "../alerts";
-import type { Channel } from "../api";
+import { unreadOf, useChatAlerts } from "../alerts";
+import { type Contact, type ConversationKey, peerOf } from "../conversation";
+import { usePrivateTabs } from "../privateTabs";
 import { playGmRing } from "../ringtone";
 import { chatStoreOf, useChatStore } from "../store";
 import { ChatComposer } from "./ChatComposer";
@@ -28,6 +31,8 @@ interface ChatPanelProps {
   readonly viewerIsGm: boolean;
   /** Nom affiché du MJ, qui donne son nom à sa rubrique. */
   readonly gmName: string;
+  /** Interlocuteurs possibles d'un échange privé, le lecteur exclu. */
+  readonly contacts: readonly Contact[];
 }
 
 /** Nombre de messages gardés dans l'aperçu replié ; le cadre masque ceux qui dépassent. */
@@ -61,31 +66,46 @@ function useGmRing(): readonly [boolean, () => void] {
   return [buzzing, () => setBuzzing(false)] as const;
 }
 
-export function ChatPanel({ viewerId, viewerIsGm, gmName }: ChatPanelProps) {
+export function ChatPanel({ viewerId, viewerIsGm, gmName, contacts }: ChatPanelProps) {
   const text = labels.chat;
   const [expanded, setExpanded] = useState(false);
-  const [channel, setChannel] = useState<Channel>("table");
+  const [active, setActive] = useState<ConversationKey>("table");
   const unread = useChatAlerts((state) => state.unread);
+  const ping = useChatAlerts((state) => state.ping);
   const markRead = useChatAlerts((state) => state.markRead);
+  const peers = usePrivateTabs((state) => state.peers);
   const [buzzing, stopBuzzing] = useGmRing();
   const tableMessages = useChatStore((state) => state.messages);
   const tablePending = useChatStore((state) => state.pending);
-  const useActive = chatStoreOf(channel);
+  const useActive = chatStoreOf(active);
   const messages = useActive((state) => state.messages);
   const pending = useActive((state) => state.pending);
   const send = useActive((state) => state.send);
   const sendToTable = useChatStore((state) => state.send);
   const gmLabel = gmTabLabel(gmName);
+  const peer = peerOf(active);
+  const peerName = contacts.find((contact) => contact.id === peer)?.name ?? text.privateFormer;
+  const unreadPrivate = peers.filter((id) => unreadOf(unread, `dm:${id}`) > 0);
 
-  // La rubrique regardée est lue, y compris ce qui y arrive pendant qu'on la regarde.
+  // Le fil regardé est lu, y compris ce qui y arrive pendant qu'on le regarde.
   useEffect(() => {
     if (expanded) {
-      markRead(channel);
+      markRead(active);
     }
-  }, [expanded, channel, unread, markRead]);
+  }, [expanded, active, unread, markRead]);
 
-  function open(target: Channel): void {
-    setChannel(target);
+  // Un échange fermé ou rouvert : l'historique se charge à l'ouverture de l'onglet.
+  useEffect(() => {
+    if (peer !== null) {
+      void chatStoreOf(active)
+        .getState()
+        .loadLatest()
+        .catch(() => undefined);
+    }
+  }, [active, peer]);
+
+  function open(target: ConversationKey): void {
+    setActive(target);
     setExpanded(true);
   }
 
@@ -98,35 +118,51 @@ export function ChatPanel({ viewerId, viewerIsGm, gmName }: ChatPanelProps) {
         buzzing ? "animate-phone-buzz" : ""
       } ${
         expanded
-          ? "h-[calc(100%-126px)] w-[384px] bg-[rgb(14_11_10/0.98)] shadow-[0_16px_40px_rgb(0_0_0/0.87)]"
-          : "h-[212px] w-[290px] bg-[rgb(14_11_10/0.96)] shadow-[0_10px_24px_rgb(0_0_0/0.67)]"
+          ? "h-[calc(100%-126px)] w-[400px] bg-[rgb(14_11_10/0.98)] shadow-[0_16px_40px_rgb(0_0_0/0.87)]"
+          : "h-[220px] w-[310px] bg-[rgb(14_11_10/0.96)] shadow-[0_10px_24px_rgb(0_0_0/0.67)]"
       }`}
     >
+      {ping > 0 && (
+        <span
+          key={ping}
+          aria-hidden="true"
+          className="animate-chat-ping pointer-events-none absolute inset-0 z-10 rounded-md"
+        />
+      )}
       <header
-        className={`border-line-soft flex shrink-0 items-center justify-between gap-3 border-b ${
-          expanded ? "h-[38px] pr-3.5 pl-4" : "h-[34px] pr-2.5 pl-3.5"
+        className={`flex shrink-0 items-center justify-between gap-3 ${
+          expanded ? "h-[34px] pr-3.5 pl-4" : "border-line-soft h-[34px] border-b pr-2.5 pl-3.5"
         }`}
       >
-        {expanded ? (
-          <ChatTabs active={channel} gmTabLabel={gmLabel} onSelect={setChannel} />
-        ) : (
-          <div className="flex min-w-0 items-center gap-2.5">
-            <h2 className="font-display text-gold text-[11px] font-bold tracking-[3px]">
-              {text.title}
-            </h2>
-            {unread.table > 0 && <UnreadLight count={unread.table} />}
-            {unread.gm > 0 && (
-              <button
-                type="button"
-                onClick={() => open("gm")}
-                className="font-display text-copper-light flex cursor-pointer items-center gap-1.5 truncate text-[9px] font-bold tracking-[1.5px]"
-              >
-                ✉ {gmLabel}
-                <UnreadLight count={unread.gm} />
-              </button>
-            )}
-          </div>
-        )}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <h2 className="font-display text-gold text-[11px] font-bold tracking-[3px]">
+            {text.title}
+          </h2>
+          {!expanded && unreadOf(unread, "table") > 0 && (
+            <UnreadLight count={unreadOf(unread, "table")} />
+          )}
+          {!expanded && unreadOf(unread, "gm") > 0 && (
+            <button
+              type="button"
+              onClick={() => open("gm")}
+              className="font-display text-copper-light flex cursor-pointer items-center gap-1.5 truncate text-[9px] font-bold tracking-[1.5px]"
+            >
+              ✉ {gmLabel}
+              <UnreadLight count={unreadOf(unread, "gm")} />
+            </button>
+          )}
+          {!expanded && unreadPrivate.length > 0 && (
+            <button
+              type="button"
+              onClick={() => open(`dm:${unreadPrivate[0] ?? ""}`)}
+              title={text.privateNew}
+              className="text-ink flex cursor-pointer items-center gap-1 text-[13px]"
+            >
+              🔒
+              <UnreadLight count={unreadPrivate.length} />
+            </button>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setExpanded((current) => !current)}
@@ -149,10 +185,17 @@ export function ChatPanel({ viewerId, viewerIsGm, gmName }: ChatPanelProps) {
 
       {expanded ? (
         <>
-          <PinnedStrip viewerIsGm={viewerIsGm} />
+          <ChatTabs active={active} gmTabLabel={gmLabel} contacts={contacts} onSelect={setActive} />
+          {peer === null ? (
+            <PinnedStrip viewerIsGm={viewerIsGm} />
+          ) : (
+            <p className="text-ink-muted border-line-soft border-b px-4 py-1.5 text-sm italic">
+              🔒 {fill(text.privateHint, { name: peerName })}
+            </p>
+          )}
           <ChatHistory
-            key={channel}
-            channel={channel}
+            key={active}
+            channel={active}
             messages={messages}
             pending={pending}
             viewerId={viewerId}
@@ -177,14 +220,14 @@ export function ChatPanel({ viewerId, viewerIsGm, gmName }: ChatPanelProps) {
         </div>
       )}
 
-      {expanded && channel === "gm" && !viewerIsGm ? (
+      {expanded && active === "gm" && !viewerIsGm ? (
         <p className="text-ink-faint mx-4 mb-3 text-sm italic">
           {fill(text.gmOnly, { name: gmName })}
         </p>
       ) : (
         <ChatComposer
           onSend={expanded ? send : sendToTable}
-          className={expanded ? "mx-3 mb-3 h-9" : "mx-2.5 mb-2.5 h-[34px]"}
+          className={expanded ? "mx-3 mb-3 h-10" : "mx-2.5 mb-2.5 h-9"}
         />
       )}
     </section>

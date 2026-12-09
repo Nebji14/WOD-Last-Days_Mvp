@@ -50,7 +50,7 @@ export function GifPicker({ onPick }: GifPickerProps) {
   }, [query]);
 
   return (
-    <div className="flex w-[340px] flex-col gap-2 p-2">
+    <div className="flex w-[400px] max-w-[calc(100vw-32px)] flex-col gap-2 p-3">
       <input
         type="search"
         value={query}
@@ -59,17 +59,17 @@ export function GifPicker({ onPick }: GifPickerProps) {
         autoFocus
         aria-label={text.gifSearch}
         placeholder={text.gifSearch}
-        className="border-line bg-field text-ink focus:border-gold h-8 rounded-xs border px-2 text-[15px] outline-none placeholder:italic"
+        className="border-line bg-field text-ink focus:border-gold h-10 rounded-md border px-3 text-[16px] outline-none placeholder:italic"
       />
-      <div className="grid h-[240px] grid-cols-3 content-start gap-1 overflow-y-auto [scrollbar-width:thin]">
+      <div className="grid h-[340px] grid-cols-2 content-start gap-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
         {result.status === "loading" && (
-          <p className="text-ink-faint col-span-3 text-sm italic">{text.gifLoading}</p>
+          <p className="text-ink-faint col-span-2 text-sm italic">{text.gifLoading}</p>
         )}
         {result.status === "error" && (
-          <p className="text-danger col-span-3 text-sm">{errorLabel(result.code)}</p>
+          <p className="text-danger col-span-2 text-sm">{errorLabel(result.code)}</p>
         )}
         {result.status === "ready" && result.gifs.length === 0 && (
-          <p className="text-ink-faint col-span-3 text-sm italic">{text.gifNone}</p>
+          <p className="text-ink-faint col-span-2 text-sm italic">{text.gifNone}</p>
         )}
         {result.status === "ready" &&
           result.gifs.map((gif) => (
@@ -78,7 +78,7 @@ export function GifPicker({ onPick }: GifPickerProps) {
               type="button"
               onClick={() => onPick(gif.url)}
               title={gif.title}
-              className="h-[76px] cursor-pointer overflow-hidden rounded-xs bg-black/40 hover:ring-2 hover:ring-[var(--color-gold)]"
+              className="h-[118px] cursor-pointer overflow-hidden rounded-md bg-black/40 transition hover:scale-[1.03] hover:ring-2 hover:ring-[var(--color-gold)]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- aperçu servi par GIPHY */}
               <img

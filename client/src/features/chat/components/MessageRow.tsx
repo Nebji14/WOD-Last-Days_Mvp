@@ -8,7 +8,7 @@
  *   {@link DELETED_TRACE_MS} ms, puis disparaît pour ne pas encombrer le chat.
  *   Un message déjà supprimé au chargement n'est pas affiché.
  * - « Modifier » et « Supprimer » apparaissent au survol, dans une barre
- *   flottante : sur ses propres
+ *   d'icônes au coin de la ligne : sur ses propres
  *   messages pour un joueur, sur tous pour le MJ. Le serveur revérifie ce droit.
  *   Un jet de dés se supprime mais ne se modifie pas.
  * - « Épingler » est offert à tous : pour toute la table quand c'est le MJ,
@@ -26,8 +26,9 @@ import { RollMessage } from "@/features/dice/components/RollMessage";
 import { useDiceStore } from "@/features/dice/store";
 
 import { type ChatMessage, deleteMessage, editMessage, MESSAGE_MAX_LENGTH } from "../api";
+import { conversationOf } from "../conversation";
 import { chatStoreOf } from "../store";
-import { ACTION_BUTTON, MessageActions } from "./MessageActions";
+import { ACTION_BUTTON, ICON_BUTTON, MessageActions } from "./MessageActions";
 import { PinButton } from "./PinButton";
 import { MessageBody } from "./MessageBody";
 
@@ -39,6 +40,8 @@ interface MessageRowProps {
   readonly interactive: boolean;
   /** Le lecteur est le MJ : ses épingles valent pour toute la table. */
   readonly viewerIsGm?: boolean;
+  /** Compte du lecteur : range un message privé dans le bon échange. */
+  readonly viewerId?: string;
 }
 
 type Mode = "idle" | "editing" | "confirming";
@@ -62,6 +65,7 @@ export function MessageRow({
   canModerate,
   interactive,
   viewerIsGm = false,
+  viewerId = "",
 }: MessageRowProps) {
   const text = labels.chat;
   const [mode, setMode] = useState<Mode>("idle");
@@ -103,7 +107,7 @@ export function MessageRow({
     setBusy(true);
     setErrorCode(null);
     try {
-      chatStoreOf(message.channel)
+      chatStoreOf(conversationOf(message, viewerId))
         .getState()
         .upsert(await action());
       setMode("idle");
@@ -189,7 +193,7 @@ export function MessageRow({
       {errorCode !== null && <p className="text-danger text-sm">{errorLabel(errorCode)}</p>}
       {showActions && mode === "idle" && (
         <MessageActions>
-          <PinButton message={message} viewerIsGm={viewerIsGm} />
+          <PinButton message={message} viewerIsGm={viewerIsGm && message.channel !== "private"} />
           {canModerate && message.roll === null && !message.isNotice && (
             <button
               type="button"
@@ -197,18 +201,22 @@ export function MessageRow({
                 setDraft(message.body ?? "");
                 setMode("editing");
               }}
-              className={`${ACTION_BUTTON} text-gold`}
+              aria-label={text.edit}
+              title={text.edit}
+              className={`${ICON_BUTTON} text-gold`}
             >
-              ✎ {text.edit}
+              ✎
             </button>
           )}
           {canModerate && (
             <button
               type="button"
               onClick={() => setMode("confirming")}
-              className={`${ACTION_BUTTON} text-danger`}
+              aria-label={text.delete}
+              title={text.delete}
+              className={`${ICON_BUTTON} text-danger`}
             >
-              ✕ {text.delete}
+              ✕
             </button>
           )}
         </MessageActions>

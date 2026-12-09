@@ -28,7 +28,7 @@ describe("parseTableState", () => {
     });
 
     expect(state).toEqual({
-      gm: { displayName: "conteur", online: false, portrait: "mj.webp" },
+      gm: { displayName: "conteur", online: false, portrait: "mj.webp", accountId: null },
       seats: [
         { position: 0, accountId: "a1", displayName: "lea.vale", online: true, character: null },
       ],
@@ -72,7 +72,7 @@ describe("parseTableState", () => {
 
   it("accepte un MJ dont le compte n'existe pas encore", () => {
     expect(parseTableState({ gm: { display_name: null, online: false }, seats: [] })).toEqual({
-      gm: { displayName: null, online: false, portrait: null },
+      gm: { displayName: null, online: false, portrait: null, accountId: null },
       seats: [],
     });
   });

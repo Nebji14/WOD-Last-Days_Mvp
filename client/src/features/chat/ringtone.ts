@@ -1,10 +1,14 @@
 /**
  * Sonnerie des messages du MJ : un gadget d'espion qui sonne.
  *
- * Elle est synthétisée dans le navigateur. Un fichier `public/sounds/gm-ring.ogg`
- * la remplace s'il existe (son choisi par le groupe, dont il a les droits).
+ * C'est l'enregistrement `public/sounds/gm-ring.mp3`, choisi par le groupe ;
+ * s'il manque, une sonnerie synthétisée le remplace.
  */
-const RING_FILE = "/sounds/gm-ring.ogg";
+const RING_FILE = "/sounds/gm-ring.mp3";
+/** Silence au début du fichier, sauté. */
+const RING_OFFSET = 0.55;
+/** Le fichier est enregistré bas : il est rehaussé, puis limité. */
+const RING_GAIN = 2.8;
 const VOLUME = 0.22;
 /** Deux salves de bips montants, façon montre-gadget. */
 const PATTERN: readonly (readonly [number, number])[] = [
@@ -74,8 +78,14 @@ export async function playGmRing(): Promise<void> {
   if (buffer !== null) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(ctx.destination);
-    source.start(start);
+    const gain = ctx.createGain();
+    gain.gain.value = RING_GAIN;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.002;
+    source.connect(gain).connect(limiter).connect(ctx.destination);
+    source.start(start, RING_OFFSET);
     return;
   }
   PATTERN.forEach(([frequency, offset]) => beep(ctx, frequency, start + offset));

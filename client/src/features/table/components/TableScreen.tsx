@@ -9,6 +9,7 @@
  * jouent par-dessus toute la fenêtre.
  */
 import { ChatPanel } from "@/features/chat/components/ChatPanel";
+import { chatContacts } from "@/features/chat/contacts";
 import { useChatSync } from "@/features/chat/useChatSync";
 import { DiceOverlay } from "@/features/dice/components/DiceOverlay";
 import { GmDice } from "@/features/dice/components/GmDice";
@@ -86,6 +87,7 @@ export function TableScreen() {
             viewerId={account.id}
             viewerIsGm={isGm}
             gmName={table?.gm.displayName ?? labels.table.gm.unknownName}
+            contacts={chatContacts(table, account.id)}
           />
           <TableImages
             realtime={session.realtime}

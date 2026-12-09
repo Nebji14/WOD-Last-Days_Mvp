@@ -33,6 +33,8 @@ export interface TableState {
     readonly online: boolean;
     /** Nom du fichier de la photo du MJ, `null` sans photo. */
     readonly portrait: string | null;
+    /** Compte du MJ, pour lui écrire en privé ; `null` tant qu'il n'existe pas. */
+    readonly accountId: string | null;
   };
   readonly seats: readonly Seat[];
 }
@@ -104,6 +106,7 @@ export function parseTableState(data: unknown): TableState | null {
       displayName: gmName,
       online: gmOnline,
       portrait: typeof data.gm.portrait === "string" ? data.gm.portrait : null,
+      accountId: typeof data.gm.account_id === "string" ? data.gm.account_id : null,
     },
     seats: seats.filter((seat): seat is Seat => seat !== null),
   };

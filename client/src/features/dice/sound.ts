@@ -1,12 +1,13 @@
 /**
- * Bruit des dés, synthétisé dans le navigateur : aucun fichier à charger.
+ * Bruit des dés.
  *
- * Chaque choc mêle le tintement du dé (résonances aiguës) et le « toc » d'une
- * table en bois, plus forts pour un choc violent. Des enregistrements déposés
- * dans le projet remplacent cette synthèse. Le navigateur n'autorise le son qu'après un
- * geste du joueur : le contexte audio est réveillé au premier clic ou touche.
+ * Le premier choc d'un lancer joue l'enregistrement du fracas des dés ; les
+ * chocs qui suivent sa fin sont synthétisés (tintement du dé et « toc » d'une
+ * table en bois), plus forts pour un choc violent. Le navigateur n'autorise le
+ * son qu'après un geste du joueur : le contexte audio est réveillé au premier
+ * clic ou touche.
  */
-import { loadSamples, pickSample } from "./soundSamples";
+import { loadSamples, ROLL_GAIN, ROLL_OFFSET, rollRecording } from "./soundSamples";
 import type { Impact } from "./three/simulate";
 
 /** Durée d'une image de la simulation, en secondes. */
@@ -18,6 +19,26 @@ const MAX_IMPACTS = 40;
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let primed = false;
+let limiter: DynamicsCompressorNode | null = null;
+/** Fin du fracas enregistré en cours : les chocs d'ici là y sont déjà. */
+let recordingEnd = 0;
+/** Dernier choc joué : après un long silence, c'est un nouveau lancer. */
+let lastImpact = -Infinity;
+const NEW_THROW_GAP = 1;
+
+/** Sortie de l'enregistrement : rehaussé, sans saturer. */
+function loudOutput(ctx: AudioContext): AudioNode {
+  if (limiter === null) {
+    limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    limiter.connect(ctx.destination);
+  }
+  return limiter;
+}
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined" || typeof window.AudioContext !== "function") {
@@ -95,23 +116,32 @@ function tableKnock(ctx: AudioContext, at: number, level: number): void {
   source.start(at, Math.random() * 0.05, 0.04);
 }
 
-function playSample(ctx: AudioContext, at: number, sample: AudioBuffer, level: number): void {
+function playRecording(ctx: AudioContext, at: number, recording: AudioBuffer): void {
   const source = ctx.createBufferSource();
-  source.buffer = sample;
-  source.playbackRate.value = jitter(1, 0.06);
+  source.buffer = recording;
+  source.playbackRate.value = jitter(1, 0.04);
   const gain = ctx.createGain();
-  gain.gain.value = level * 1.6;
-  source.connect(gain).connect(ctx.destination);
-  source.start(at);
+  gain.gain.value = ROLL_GAIN;
+  source.connect(gain).connect(loudOutput(ctx));
+  source.start(at, ROLL_OFFSET);
+  // Seul le fracas du début couvre les chocs suivants ; la traîne est discrète.
+  recordingEnd = at + (recording.duration - ROLL_OFFSET) * 0.55;
 }
 
-/** Un choc : enregistrement s'il y en a, sinon dé qui tinte sur une table en bois. */
+/** Un choc : début du fracas enregistré, sinon dé qui tinte sur une table en bois. */
 function clack(ctx: AudioContext, at: number, strength: number): void {
   const level = MASTER_VOLUME * (0.12 + 0.88 * strength);
-  const sample = pickSample();
-  if (sample !== null) {
-    playSample(ctx, at, sample, level);
-    return;
+  const recording = rollRecording();
+  const newThrow = at - lastImpact > NEW_THROW_GAP;
+  lastImpact = at;
+  if (recording !== null) {
+    if (newThrow) {
+      playRecording(ctx, at, recording);
+      return;
+    }
+    if (at < recordingEnd) {
+      return;
+    }
   }
   // Un dé qui roule frotte plus qu'il ne frappe : la table domine moins.
   dieRing(ctx, at, level * 0.5);

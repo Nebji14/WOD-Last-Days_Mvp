@@ -6,6 +6,10 @@
  * Seul le MJ met en pause, reprend ou change de morceau : chacun règle
  * seulement son volume. Une pause venue du lecteur lui-même (clic sur l'image)
  * est annulée aussitôt, et la lecture reprend là où en est la table.
+ *
+ * La musique démarre seule. Si le navigateur refuse le son tant que la page
+ * n'a reçu aucun clic, elle joue muette, et le son vient au premier clic ou à
+ * la première touche, où que ce soit.
  */
 import { type RefObject, useEffect, useRef, useState } from "react";
 
@@ -21,6 +25,8 @@ import {
 } from "./youtubePlayer";
 
 const CHECK_INTERVAL_MS = 3000;
+/** Délai laissé au lecteur pour démarrer avant de conclure à un son refusé. */
+const AUTOPLAY_GRACE_MS = 1500;
 
 /** Dernier état appliqué au lecteur. */
 interface Applied {
@@ -49,11 +55,18 @@ function followTable(player: YouTubePlayer, heard: HeardMusic): void {
   player.playVideo();
 }
 
-/** @returns `true` si le lecteur est en échec sur cet écran. */
-export function useMusicPlayer(options: MusicPlayerOptions): boolean {
+interface MusicPlayerState {
+  /** Le lecteur est en échec sur cet écran. */
+  readonly failed: boolean;
+  /** Le navigateur attend un clic pour donner le son. */
+  readonly muted: boolean;
+}
+
+export function useMusicPlayer(options: MusicPlayerOptions): MusicPlayerState {
   const { container, heard, volume, onUnplayable } = options;
   const [player, setPlayer] = useState<YouTubePlayer | null>(null);
   const [failedPlayId, setFailedPlayId] = useState<number | null>(null);
+  const [muted, setMuted] = useState(false);
   const applied = useRef<Applied | null>(null);
   const latest = useRef({ heard, onUnplayable });
 
@@ -128,11 +141,44 @@ export function useMusicPlayer(options: MusicPlayerOptions): boolean {
   }, [heard, player]);
 
   useEffect(() => {
-    if (player !== null) {
+    if (player !== null && !muted) {
       player.unMute();
       player.setVolume(volume);
     }
-  }, [player, volume]);
+  }, [player, volume, muted]);
+
+  // Son refusé : la musique joue muette jusqu'au premier geste sur la page.
+  useEffect(() => {
+    if (player === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const table = latest.current.heard;
+      if (table.now.playing && player.getPlayerState() !== PLAYER_PLAYING) {
+        player.mute();
+        followTable(player, table);
+        setMuted(true);
+      }
+    }, AUTOPLAY_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [player, heard.now.playId]);
+
+  useEffect(() => {
+    if (player === null || !muted) {
+      return;
+    }
+    const wake = (): void => {
+      player.unMute();
+      followTable(player, latest.current.heard);
+      setMuted(false);
+    };
+    window.addEventListener("pointerdown", wake, { once: true, capture: true });
+    window.addEventListener("keydown", wake, { once: true, capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", wake, { capture: true });
+      window.removeEventListener("keydown", wake, { capture: true });
+    };
+  }, [player, muted]);
 
   // Rattrape un lecteur en retard (publicité) ou arrêté alors que la table joue.
   useEffect(() => {
@@ -149,5 +195,5 @@ export function useMusicPlayer(options: MusicPlayerOptions): boolean {
     return () => window.clearInterval(timer);
   }, [player]);
 
-  return failedPlayId === heard.now.playId;
+  return { failed: failedPlayId === heard.now.playId, muted };
 }

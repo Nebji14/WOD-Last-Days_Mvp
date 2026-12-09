@@ -12,7 +12,7 @@ import { labels } from "@/shared/i18n";
 
 import type { ChatMessage } from "../api";
 import { pinState, usePinsStore } from "../pinsStore";
-import { ACTION_BUTTON } from "./MessageActions";
+import { ICON_BUTTON } from "./MessageActions";
 
 interface PinButtonProps {
   readonly message: ChatMessage;
@@ -42,9 +42,11 @@ export function PinButton({ message, viewerIsGm }: PinButtonProps) {
           .catch((error: unknown) => console.warn("Épingle non changée", error))
           .finally(() => setBusy(false));
       }}
-      className={`${ACTION_BUTTON} text-copper-light`}
+      aria-label={label}
+      title={label}
+      className={`${ICON_BUTTON} ${pinned ? "bg-gold/15" : ""}`}
     >
-      📌 {label}
+      📌
     </button>
   );
 }

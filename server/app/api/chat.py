@@ -44,13 +44,17 @@ def _limit_writes(container: ContainerDep, account_id: UUID) -> None:
 @router.get("/messages")
 async def history(
     container: ContainerDep,
-    _: CurrentAccount,
+    account: CurrentAccount,
     channel: Channel = Channel.TABLE,
+    peer: UUID | None = None,
     before: Annotated[int | None, Query(ge=1)] = None,
     limit: Annotated[int, Query(ge=1, le=_HISTORY_PAGE_MAX)] = _HISTORY_PAGE_DEFAULT,
 ) -> HistoryResponse:
-    """Retourne une page d'historique d'une rubrique, les plus récents par défaut."""
-    messages, has_more = await container.chat_service.history(channel, before, limit)
+    """Retourne une page d'historique d'une rubrique, les plus récents par défaut.
+
+    Un échange privé se lit avec ``peer``, l'autre participant.
+    """
+    messages, has_more = await container.chat_service.history(account, channel, before, limit, peer)
     return HistoryResponse(
         messages=[MessageResponse.from_message(message) for message in messages],
         has_more=has_more,
@@ -61,10 +65,10 @@ async def history(
 async def send_message(
     payload: SendMessageRequest, container: ContainerDep, account: CurrentAccount
 ) -> MessageResponse:
-    """Envoie un message à la table, ou dans la rubrique du MJ s'il en est l'auteur."""
+    """Envoie un message à la table, en privé, ou dans la rubrique du MJ s'il en est l'auteur."""
     _limit_writes(container, account.id)
     message = await container.chat_service.send(
-        account, payload.client_token, payload.body, payload.channel
+        account, payload.client_token, payload.body, payload.channel, payload.recipient_id
     )
     return MessageResponse.from_message(message)
 

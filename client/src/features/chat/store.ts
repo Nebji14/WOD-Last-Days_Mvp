@@ -1,5 +1,5 @@
 /**
- * État d'une rubrique du chat : messages connus, historique et envois en attente.
+ * État d'un fil du chat : messages connus, historique et envois en attente.
  *
  * Un envoi est d'abord placé en attente, puis transmis. Si le réseau est
  * coupé, il reste en attente et repart seul au retour de la connexion, sans
@@ -9,7 +9,8 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 
 import { ApiError } from "@/shared/api/client";
 
-import { type Channel, type ChatMessage, fetchHistory, sendMessage } from "./api";
+import { type ChatMessage, fetchHistory, sendMessage, type Target } from "./api";
+import { type ConversationKey, peerOf } from "./conversation";
 
 export interface PendingMessage {
   /** Jeton d'envoi, rejoué à l'identique à chaque tentative. */
@@ -57,7 +58,7 @@ function merge(known: readonly ChatMessage[], incoming: readonly ChatMessage[]):
 
 export type ChatStore = UseBoundStore<StoreApi<ChatState>>;
 
-function createChatStore(channel: Channel): ChatStore {
+function createChatStore(target: Target): ChatStore {
   let flushing = false;
   return create<ChatState>()((set, get) => ({
     messages: [],
@@ -90,7 +91,7 @@ function createChatStore(channel: Channel): ChatStore {
     },
 
     async loadLatest() {
-      const page = await fetchHistory(channel);
+      const page = await fetchHistory(target);
       set((state) => {
         const newestKnown = state.messages.at(-1)?.position ?? 0;
         const oldestLoaded = page.messages[0]?.position ?? 0;
@@ -110,7 +111,7 @@ function createChatStore(channel: Channel): ChatStore {
       }
       set({ loadingOlder: true });
       try {
-        const page = await fetchHistory(channel, oldest.position);
+        const page = await fetchHistory(target, oldest.position);
         set((state) => ({
           messages: merge(state.messages, page.messages),
           hasMore: page.hasMore,
@@ -139,7 +140,7 @@ function createChatStore(channel: Channel): ChatStore {
             return;
           }
           try {
-            const message = await sendMessage(item.clientToken, item.body, channel);
+            const message = await sendMessage(item.clientToken, item.body, target);
             set((state) => ({
               messages: merge(state.messages, [message]),
               pending: state.pending.filter((entry) => entry.clientToken !== item.clientToken),
@@ -174,15 +175,32 @@ function createChatStore(channel: Channel): ChatStore {
   }));
 }
 
-/** Une file par rubrique : chacune a son historique et ses envois en attente. */
-const stores: Record<Channel, ChatStore> = {
-  table: createChatStore("table"),
-  gm: createChatStore("gm"),
-};
-
-/** Rubrique de la table, la plus utilisée. */
-export const useChatStore = stores.table;
-
-export function chatStoreOf(channel: Channel): ChatStore {
-  return stores[channel];
+function targetOf(key: ConversationKey): Target {
+  const peerId = peerOf(key);
+  return peerId === null
+    ? { channel: key === "gm" ? "gm" : "table" }
+    : { channel: "private", peerId };
 }
+
+/** Une file par fil : chacun a son historique et ses envois en attente. */
+const stores = new Map<ConversationKey, ChatStore>();
+
+/** File d'un fil, créée à la première demande (échange privé ouvert ou reçu). */
+export function chatStoreOf(key: ConversationKey): ChatStore {
+  let store = stores.get(key);
+  if (store === undefined) {
+    store = createChatStore(targetOf(key));
+    stores.set(key, store);
+  }
+  return store;
+}
+
+/** Fils connus de cet écran, table et rubrique du MJ comprises. */
+export function knownConversations(): readonly ConversationKey[] {
+  chatStoreOf("table");
+  chatStoreOf("gm");
+  return [...stores.keys()];
+}
+
+/** Fil de la table, le plus utilisé. */
+export const useChatStore = chatStoreOf("table");

@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 from app.core.security import InvalidTokenError, SessionTokens, TokenClaims, pkce_challenge
 from app.domain.accounts import Account, AccountStatus, LoginMethods, Role
-from app.domain.chat import Channel, ChatMessage
+from app.domain.chat import Channel, ChatMessage, UnknownRecipientError
 from app.gateways.giphy import Gif
 from app.gateways.supabase_auth import (
     ExternalIdentity,
@@ -238,6 +238,19 @@ class FakeMessageStore:
             m for m in ordered if m.channel is channel and (before is None or m.position < before)
         ][:limit]
 
+    async def list_private(
+        self, viewer_id: UUID, peer_id: UUID, before: int | None, limit: int
+    ) -> list[ChatMessage]:
+        pair = {viewer_id, peer_id}
+        ordered = sorted(self.messages.values(), key=lambda m: m.position, reverse=True)
+        return [
+            m
+            for m in ordered
+            if m.channel is Channel.PRIVATE
+            and {m.author_id, m.recipient_id} == pair
+            and (before is None or m.position < before)
+        ][:limit]
+
     async def create(
         self,
         author_id: UUID,
@@ -245,10 +258,13 @@ class FakeMessageStore:
         body: str,
         roll: dict[str, Any] | None = None,
         channel: Channel = Channel.TABLE,
+        recipient_id: UUID | None = None,
     ) -> ChatMessage:
         existing = self._tokens.get((author_id, client_token))
         if existing is not None:
             return self.messages[existing]
+        if recipient_id is not None and recipient_id not in self._accounts.accounts:
+            raise UnknownRecipientError
         author = self._accounts.accounts[author_id]
         message = ChatMessage(
             id=uuid4(),
@@ -262,6 +278,7 @@ class FakeMessageStore:
             deleted_by_role=None,
             roll=roll,
             channel=channel,
+            recipient_id=recipient_id,
         )
         self.messages[message.id] = message
         self._tokens[(author_id, client_token)] = message.id
@@ -302,6 +319,10 @@ class FakeMessageStore:
             self.messages[i]
             for i in self.personal_pins.get(account_id, [])
             if not self.messages[i].is_deleted
+            and (
+                self.messages[i].channel is not Channel.PRIVATE
+                or account_id in (self.messages[i].author_id, self.messages[i].recipient_id)
+            )
         ]
         return shared, mine
 

@@ -7,13 +7,13 @@ from uuid import UUID
 import asyncpg
 
 from app.domain.accounts import Role
-from app.domain.chat import Channel, ChatMessage, Notice
+from app.domain.chat import Channel, ChatMessage, Notice, UnknownRecipientError
 
 _SELECT = """
     select m.id, m.position, m.author_id, coalesce(a.display_name, '') as author_name,
            coalesce(a.role, 'player') as author_role, m.body, m.sent_at, m.edited_at,
            m.deleted_at, d.role as deleted_by_role, m.roll, m.notice, m.channel,
-           m.pinned_at is not null as pinned
+           m.pinned_at is not null as pinned, m.recipient_id
     from chat_message m
     left join account a on a.id = m.author_id
     left join account d on d.id = m.deleted_by
@@ -59,6 +59,28 @@ class PgChatRepository:
         )
         return [_to_message(row) for row in rows]
 
+    async def list_private(
+        self, viewer_id: UUID, peer_id: UUID, before: int | None, limit: int
+    ) -> list[ChatMessage]:
+        """Retourne une page de l'échange privé entre deux participants, du plus récent
+        au plus ancien."""
+        rows = await self._pool.fetch(
+            f"""
+            {_SELECT}
+            where m.channel = 'private'
+              and least(m.author_id, m.recipient_id) = least($1::uuid, $2::uuid)
+              and greatest(m.author_id, m.recipient_id) = greatest($1::uuid, $2::uuid)
+              and ($3::bigint is null or m.position < $3)
+            order by m.position desc
+            limit $4
+            """,
+            viewer_id,
+            peer_id,
+            before,
+            limit,
+        )
+        return [_to_message(row) for row in rows]
+
     async def create(
         self,
         author_id: UUID,
@@ -66,26 +88,35 @@ class PgChatRepository:
         body: str,
         roll: dict[str, Any] | None = None,
         channel: Channel = Channel.TABLE,
+        recipient_id: UUID | None = None,
     ) -> ChatMessage:
         """Enregistre un message, ou le résultat d'un jet de dés avec son détail.
 
         L'envoi est idempotent : si l'auteur a déjà envoyé un message avec ce
         jeton, le message existant est retourné sans en créer un second.
+
+        Raises:
+            UnknownRecipientError: le destinataire d'un message privé n'existe pas.
         """
         async with self._pool.acquire() as connection:
-            message_id = await connection.fetchval(
-                """
-                insert into chat_message (author_id, client_token, body, roll, channel)
-                values ($1, $2, $3, $4::jsonb, $5)
-                on conflict (author_id, client_token) do nothing
-                returning id
-                """,
-                author_id,
-                client_token,
-                body,
-                None if roll is None else json.dumps(roll),
-                channel.value,
-            )
+            try:
+                message_id = await connection.fetchval(
+                    """
+                    insert into chat_message
+                        (author_id, client_token, body, roll, channel, recipient_id)
+                    values ($1, $2, $3, $4::jsonb, $5, $6)
+                    on conflict (author_id, client_token) do nothing
+                    returning id
+                    """,
+                    author_id,
+                    client_token,
+                    body,
+                    None if roll is None else json.dumps(roll),
+                    channel.value,
+                    recipient_id,
+                )
+            except asyncpg.ForeignKeyViolationError as error:
+                raise UnknownRecipientError from error
             if message_id is None:
                 message_id = await connection.fetchval(
                     "select id from chat_message where author_id = $1 and client_token = $2",
@@ -177,6 +208,7 @@ class PgChatRepository:
             {_SELECT}
             join chat_pin p on p.message_id = m.id
             where p.account_id = $1 and m.deleted_at is null
+              and (m.channel <> 'private' or $1 in (m.author_id, m.recipient_id))
             order by p.pinned_at
             """,
             account_id,
@@ -202,4 +234,5 @@ def _to_message(row: asyncpg.Record) -> ChatMessage:
         notice=Notice(row["notice"]) if row["notice"] else None,
         channel=Channel(row["channel"]),
         pinned=row["pinned"],
+        recipient_id=row["recipient_id"],
     )

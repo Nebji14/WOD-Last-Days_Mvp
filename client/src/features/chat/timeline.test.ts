@@ -18,6 +18,7 @@ function message(id: string, sentAt: Date): ChatMessage {
     isNotice: false,
     channel: "table",
     pinned: false,
+    recipientId: null,
   };
 }
 

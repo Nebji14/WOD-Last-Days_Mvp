@@ -29,6 +29,7 @@
   --animate-unread-glow: unread-glow 1.4s ease-in-out infinite;
   --animate-phone-buzz: phone-buzz 0.9s linear 2;
   --animate-offer-drain: offer-drain 20s linear both;
+  --animate-chat-ping: chat-ping 1.6s ease-out both;
   --animate-vital-pulse: vital-pulse 2.6s ease-in-out infinite;
   --animate-vital-heartbeat: vital-heartbeat 1.1s ease-in-out infinite;
   --animate-vital-fade: vital-pulse 4s ease-in-out infinite;
@@ -91,6 +92,35 @@
   }
   to {
     opacity: 0;
+  }
+}
+
+/* Nouveau message d'un autre : le cadre du chat s'illumine puis s'éteint. */
+@keyframes chat-ping {
+  0% {
+    box-shadow:
+      inset 0 0 0 1px rgb(201 176 106 / 0),
+      0 0 0 0 rgb(201 176 106 / 0);
+  }
+  18% {
+    box-shadow:
+      inset 0 0 0 2px rgb(201 176 106 / 0.95),
+      0 0 26px 6px rgb(201 176 106 / 0.55);
+  }
+  45% {
+    box-shadow:
+      inset 0 0 0 1px rgb(201 176 106 / 0.5),
+      0 0 14px 2px rgb(201 176 106 / 0.25);
+  }
+  62% {
+    box-shadow:
+      inset 0 0 0 2px rgb(201 176 106 / 0.8),
+      0 0 22px 4px rgb(201 176 106 / 0.4);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 1px rgb(201 176 106 / 0),
+      0 0 0 0 rgb(201 176 106 / 0);
   }
 }
 
@@ -282,7 +312,8 @@
   .animate-vital-pulse,
   .animate-vital-heartbeat,
   .animate-vital-fade,
-  .animate-offer-drain {
+  .animate-offer-drain,
+  .animate-chat-ping {
     animation: none;
   }
 }

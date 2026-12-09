@@ -18,6 +18,7 @@ class SendMessageRequest(BaseModel):
             est renvoyé lors d'une nouvelle tentative après une coupure.
         body: texte du message, espaces de début et de fin retirés.
         channel: rubrique où écrire ; la table par défaut.
+        recipient_id: destinataire d'un message privé.
     """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -25,6 +26,7 @@ class SendMessageRequest(BaseModel):
     client_token: UUID
     body: str = Field(min_length=1, max_length=MESSAGE_MAX_LENGTH)
     channel: Channel = Channel.TABLE
+    recipient_id: UUID | None = None
 
 
 class EditMessageRequest(BaseModel):
@@ -54,6 +56,7 @@ class MessageResponse(BaseModel):
         notice: annonce du départ d'un joueur, ``None`` pour un message ordinaire.
         channel: rubrique du message.
         pinned: épinglé par le MJ pour toute la table.
+        recipient_id: destinataire d'un message privé.
     """
 
     id: UUID
@@ -67,6 +70,7 @@ class MessageResponse(BaseModel):
     notice: Notice | None = None
     channel: Channel = Channel.TABLE
     pinned: bool = False
+    recipient_id: UUID | None = None
 
     @classmethod
     def from_message(cls, message: ChatMessage) -> "MessageResponse":
@@ -87,6 +91,7 @@ class MessageResponse(BaseModel):
             notice=message.notice,
             channel=message.channel,
             pinned=message.pinned,
+            recipient_id=message.recipient_id,
         )
 
 

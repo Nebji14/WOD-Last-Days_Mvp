@@ -13,6 +13,7 @@ class GmPresence(BaseModel):
     display_name: str | None
     online: bool
     portrait: str | None
+    account_id: UUID | None = None
 
 
 class SeatCharacterResponse(BaseModel):
@@ -56,6 +57,7 @@ class TableStateResponse(BaseModel):
                 display_name=state.gm_name,
                 online=state.gm_online,
                 portrait=state.gm_portrait,
+                account_id=state.gm_id,
             ),
             seats=[
                 SeatResponse(

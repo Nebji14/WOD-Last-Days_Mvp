@@ -15,6 +15,8 @@ export interface InitiativeBoard {
   readonly shown: boolean;
   /** Dans l'ordre du tour. */
   readonly entries: readonly InitiativeEntry[];
+  /** Personnage dont c'est le tour ; `null` avant l'affichage. */
+  readonly activeId: string | null;
 }
 
 function parseEntry(data: unknown): InitiativeEntry {
@@ -38,10 +40,15 @@ function parseEntry(data: unknown): InitiativeEntry {
 }
 
 function parseBoard(data: unknown): InitiativeBoard {
-  if (!isRecord(data) || typeof data.shown !== "boolean" || !Array.isArray(data.entries)) {
+  if (
+    !isRecord(data) ||
+    typeof data.shown !== "boolean" ||
+    !Array.isArray(data.entries) ||
+    (data.active_id !== null && typeof data.active_id !== "string")
+  ) {
     throw new ApiError(502, "internal_error");
   }
-  return { shown: data.shown, entries: data.entries.map(parseEntry) };
+  return { shown: data.shown, entries: data.entries.map(parseEntry), activeId: data.active_id };
 }
 
 export function fetchInitiative(): Promise<InitiativeBoard> {
@@ -51,6 +58,19 @@ export function fetchInitiative(): Promise<InitiativeBoard> {
 /** Le MJ affiche l'ordre à toute la table. */
 export function showInitiative(): Promise<void> {
   return apiRequest("/api/initiative/show", { method: "POST" });
+}
+
+/** Le MJ passe la main au personnage suivant, puis revient au premier. */
+export function nextInitiativeTurn(): Promise<void> {
+  return apiRequest("/api/initiative/next", { method: "POST" });
+}
+
+/** Le MJ donne la main à un personnage de la liste. */
+export function selectInitiativeTurn(characterId: string): Promise<void> {
+  return apiRequest("/api/initiative/active", {
+    method: "PUT",
+    body: { character_id: characterId },
+  });
 }
 
 /** Le MJ ferme l'encart et efface les jets. */

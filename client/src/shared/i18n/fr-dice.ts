@@ -58,6 +58,10 @@ export const frDice = {
       restore: "Agrandir",
       hide: "Masquer pour moi",
       first: "À {name} d'agir",
+      next: "TOUR SUIVANT",
+      nextHint: "Passe la main au suivant ; après le dernier, retour au premier",
+      pick: "Donner la main à {name}",
+      current: "C'est son tour",
     },
     parts: {
       specialty: "Spécialité",

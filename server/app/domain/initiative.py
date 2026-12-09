@@ -37,3 +37,18 @@ def record(entries: list[InitiativeEntry], entry: InitiativeEntry) -> list[Initi
 def ranked(entries: list[InitiativeEntry]) -> list[InitiativeEntry]:
     """Ordre du tour : total décroissant, puis premier arrivé."""
     return sorted(entries, key=lambda entry: (-entry.total, entry.order))
+
+
+def following(order: list[InitiativeEntry], current: UUID | None) -> UUID | None:
+    """Personnage qui agit après ``current`` dans ``order`` (déjà rangé).
+
+    Après le dernier, on revient au premier : c'est un nouveau tour de table.
+    Sans tour en cours, ou si ce personnage n'est plus dans la liste, la main
+    revient au premier. ``None`` quand la liste est vide.
+    """
+    if not order:
+        return None
+    ids = [entry.character_id for entry in order]
+    if current not in ids:
+        return ids[0]
+    return ids[(ids.index(current) + 1) % len(ids)]

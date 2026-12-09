@@ -82,6 +82,14 @@ export const fr = {
       manyPlayers: "{count} joueurs connectés",
     },
     seat: {
+      vitality: {
+        unhurt: "Indemne",
+        grazed: "Égratigné",
+        wounded: "Blessé",
+        critical: "Grièvement blessé",
+        down: "Hors de combat",
+        dead: "Mort",
+      },
       you: "VOUS",
       noCharacter: "Aucun personnage",
       createHint: "Crée ton chasseur pour jouer.",

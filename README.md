@@ -1,21 +1,23 @@
-# WOD · Last Days
+# World of Darkness
 
-Application web d’aide à la gestion d’une campagne de **Hunter: The Vigil**, dans l’univers du Monde des Ténèbres. Elle réunit les feuilles de personnage, les outils du maître du jeu et les échanges autour de la table dans une interface en français sur ordinateur.
+Application web d’aide à la gestion de parties de jeu de rôle dans l’univers du Monde des Ténèbres. Elle accompagne aujourd’hui la campagne **Last Days**, jouée avec **Hunter: The Vigil**, et réunit les feuilles de personnage, les outils du maître du jeu et les échanges autour de la table dans une interface en français.
 
 ## État du projet
 
-**Au 18 novembre 2026, le MVP est développé**, selon le suivi du chef de projet. Le dépôt contient le client, l’API, les migrations de base de données et des tests automatisés. La prochaine étape du cycle du MVP est la recette avec le développeur, le MJ et les joueurs, puis la correction des remontées et la validation de la version livrée.
+**Le MVP est terminé et le projet est passé en V1.** Les 22 US du MVP sont dans la branche `main`, avec le client, l’API, les migrations de base de données et les tests automatisés. Une première partie d’essai a eu lieu à la table le 1er décembre 2026 ; ses retours ont été intégrés.
 
-La présence du code et des tests ne constitue pas, à elle seule, une recette complète : ce README ne certifie ni le passage de tous les tests, ni la conformité de chaque US, ni les performances en conditions réelles. La validation du MVP intervient lorsque les tests prévus sont réussis et qu’aucune anomalie connue issue de ces tests ne reste à corriger.
+La V1 avance par blocs fonctionnels cohérents, livrés au fil de l’eau. Plusieurs de ses US sont déjà dans `main` : modification et suppression du compte, dés en 3D du joueur et du MJ, musique et vidéos partagées à la table. Elles restent à valider avec le MJ et les joueurs.
+
+La présence du code et des tests ne constitue pas, à elle seule, une recette complète : ce README ne certifie ni le passage de tous les tests, ni la conformité de chaque US, ni les performances en conditions réelles.
 
 | Élément | État de référence |
 | --- | --- |
-| MVP | Développement réalisé, à soumettre à la recette complète |
+| MVP | 22 US terminées, dans `main` |
+| V1 | En cours : compte, dés, musique et vidéos livrés ; mot de passe oublié, mobile et tablette, parties et rapports à venir |
 | Cahier des charges | V0.12, datée du 13 novembre 2026 ; disponible sur le Drive du projet |
-| User stories | Les 22 US du MVP et les US-004/US-005 de V1 sont rédigées ; les autres descriptions de V1 restent à poursuivre |
+| User stories | Les 22 US du MVP et une partie des US de V1 sont rédigées ; les autres descriptions de V1 restent à poursuivre |
 | Règles métier | RM-001 à RM-024 dans les documents de spécification |
 | Modèle de données | MCD et MLD DBML de conception ; adaptations physiques dans les migrations du serveur |
-| Évolutions | V1 à découper en versions et en blocs fonctionnels cohérents après le MVP |
 
 La version documentaire **V0.12** et les versions des paquets applicatifs sont indépendantes. Les documents de conception gardent leur historique ; l’état actuel du développement est résumé ici.
 
@@ -29,22 +31,23 @@ Les trois axes du produit sont :
 - fournir au MJ les outils de gestion des joueurs, des PNJ et de la partie ;
 - partager les informations et interactions utiles pendant la séance.
 
-L’interface vise les navigateurs d’ordinateur **Chrome et Opera GX**, dans leurs versions stables récentes. L’adaptation aux smartphones et aux tablettes n’est pas prévue dans le périmètre défini.
+L’interface vise les navigateurs **Chrome et Opera GX**, dans leurs versions stables récentes. Le MVP a été conçu pour l’ordinateur ; l’adaptation aux smartphones et aux tablettes fait partie de la V1 et se fait écran par écran, sans changer le rendu sur ordinateur.
 
 ## Fonctionnalités présentes dans le code
 
 Les modules du dépôt couvrent notamment :
 
-- **Comptes et accès** : inscription, connexion, déconnexion, connexion Google et accès dédié au MJ ;
+- **Comptes et accès** : inscription, connexion, déconnexion, connexion Google, accès dédié au MJ, modification, désactivation et suppression du compte ;
 - **Personnages** : création guidée des PJ, consultation et modification des feuilles, ressources, éléments de feuille et suivi de l’expérience ;
 - **Outils MJ** : consultation des joueurs et de leur présence, accès aux feuilles, création et gestion de PNJ complets ou simplifiés, catégories et sous-catégories ;
 - **Table et chat** : espace de partie partagé, échanges publics, modification et suppression de messages selon les droits, synchronisation en temps réel ;
 - **Images** : bibliothèque du MJ, dossiers d’images et présentation à la table ;
-- **Jets de dés** : préparation des jets, diffusion des résultats et relances, avec rendu visuel côté client.
+- **Jets de dés** : préparation des jets, diffusion des résultats et relances, jets libres et secrets du MJ, avec rendu en 3D et son côté client ;
+- **Musique et vidéos** : recherche, file de lecture et playlists du MJ, lecture synchronisée à la table, vidéo montrée à tous.
 
 Cette liste décrit les modules observés dans le dépôt. Le référentiel des US définit les critères d’acceptation ; leur validation se fait pendant la recette, et non par cette seule liste.
 
-Les notes autonomes et leur partage, les échanges privés et les rapports de partie font également partie du périmètre documentaire d’évolution. Leur présence dans un MCD ou dans une US ne signifie pas qu’ils sont livrés dans ce MVP. Les développements peuvent aussi intégrer des adaptations postérieures aux documents de conception, par exemple les dossiers d’images ou les paramètres de jets.
+Les notes autonomes et leur partage, les échanges privés et les rapports de partie font également partie du périmètre documentaire d’évolution. Leur présence dans un MCD ou dans une US ne signifie pas qu’ils sont déjà livrés. Les développements peuvent aussi intégrer des adaptations postérieures aux documents de conception, par exemple les dossiers d’images ou les paramètres de jets.
 
 ## Documentation
 
@@ -87,8 +90,8 @@ Le schéma à installer est défini par les fichiers SQL de **[`server/supabase/
 ### 1. Récupérer le dépôt et installer les dépendances
 
 ```bash
-git clone https://github.com/Nebji14/WOD-Last-Days_Mvp.git
-cd WOD-Last-Days_Mvp
+git clone https://github.com/Nebji14/World-of-Darkness.git
+cd World-of-Darkness
 npm ci --prefix client
 python -m venv server/.venv
 ```
@@ -113,7 +116,7 @@ Copier [`server/.env.example`](server/.env.example) en `server/.env` et [`client
 
 | Fichier | Variables principales |
 | --- | --- |
-| `server/.env` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_ORIGINS`, `PUBLIC_APP_URL`, `GM_ACCESS_PATH`, `SESSION_IDLE_SECONDS`, `ENVIRONMENT` |
+| `server/.env` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_ORIGINS`, `PUBLIC_APP_URL`, `GM_ACCESS_PATH`, `SESSION_IDLE_SECONDS`, `ENVIRONMENT`, `YOUTUBE_API_KEY` |
 | `client/.env.local` | `API_URL`, `NEXT_PUBLIC_REALTIME_URL`, `GM_ACCESS_PATH` |
 
 En local, les exemples utilisent le client sur `http://localhost:3000`, l’API sur `http://localhost:8000` et le WebSocket sur `ws://localhost:8000`. `GM_ACCESS_PATH` doit être identique côté client et serveur. `SESSION_IDLE_SECONDS=7200` correspond au réglage indicatif de deux heures d’inactivité.
@@ -122,7 +125,7 @@ Ne pas versionner les fichiers `.env` remplis, les identifiants réels, les clé
 
 ### 3. Préparer Supabase
 
-Sur un projet de développement dédié, appliquer **dans l’ordre** les migrations `0001` à `0007` de [`server/supabase/migrations/`](server/supabase/migrations/), avec l’outil d’administration choisi par le développeur. Le serveur ne les exécute pas automatiquement au démarrage.
+Sur un projet de développement dédié, appliquer **dans l’ordre numérique** toutes les migrations (`0001` à `0012` à ce jour) de [`server/supabase/migrations/`](server/supabase/migrations/), avec l’outil d’administration choisi par le développeur. Le serveur ne les exécute pas automatiquement au démarrage.
 
 La migration des images configure notamment le bucket privé `images`. Les migrations adaptent le MLD aux choix d’implémentation : identité et méthodes de connexion confiées à Supabase Auth, représentation des feuilles, bibliothèques, PNJ et jets.
 
@@ -178,7 +181,7 @@ python -m mypy app
 
 Les fixtures des tests API utilisent des doublures pour les comptes, la base, le stockage et certains services externes. Ces tests ne remplacent donc pas une vérification de l’intégration Supabase réelle ni les essais avec les utilisateurs.
 
-La recette du MVP doit notamment vérifier les parcours joueur et MJ, les droits, les calculs et saisies des feuilles, les PNJ, le chat et les images, ainsi que la continuité après coupure de connexion. Les exigences du cahier des charges comprennent une cible de dix utilisateurs simultanés et une propagation des actions enregistrées en une seconde maximum en conditions normales, après démarrage du service. Ces seuils sont des objectifs à mesurer, pas des résultats attestés par ce README.
+La recette doit notamment vérifier les parcours joueur et MJ, les droits, les calculs et saisies des feuilles, les PNJ, le chat et les images, ainsi que la continuité après coupure de connexion. Les exigences du cahier des charges comprennent une cible de dix utilisateurs simultanés et une propagation des actions enregistrées en une seconde maximum en conditions normales, après démarrage du service. Ces seuils sont des objectifs à mesurer, pas des résultats attestés par ce README.
 
 ## Déploiement et exploitation
 
@@ -193,7 +196,7 @@ Le projet prévoit **Vercel pour le client**, **Render pour le serveur**, et **S
 
 ## Suite du projet et contributions
 
-Le MVP suit le cycle **spécification → développement → tests et corrections → validation et livraison**. Après validation, les US de V1 alimentent un backlog organisé par le développeur, avec des livraisons régulières de blocs fonctionnels cohérents. Aucun rythme de sprint chiffré n’est imposé.
+Chaque bloc suit le cycle **spécification → développement → tests et corrections → validation et livraison**. Les US de V1 alimentent un backlog organisé par le développeur, livré par blocs fonctionnels cohérents : compte (mot de passe oublié), adaptation au mobile et à la tablette, démarrage et arrêt des parties avec leurs rapports, puis les autres évolutions. Aucun rythme de sprint chiffré n’est imposé.
 
 Pour signaler une anomalie, fournir les étapes de reproduction, le résultat attendu, le résultat observé, le navigateur et, si possible, l’US concernée. Les changements de règles ou de périmètre doivent être rapprochés des documents de conception avant d’être considérés comme validés.
 

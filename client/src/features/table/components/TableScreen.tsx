@@ -29,7 +29,12 @@ import { TableSurface } from "./TableSurface";
 
 export function TableScreen() {
   const session = useTableSession();
-  useChatSync(session.realtime, session.status);
+  useChatSync(
+    session.realtime,
+    session.status,
+    session.account?.id ?? "",
+    session.account?.role === "gm",
+  );
   useDiceSync(session.realtime);
   const { account, table } = session;
 
@@ -73,7 +78,11 @@ export function TableScreen() {
           {arrangeSeats(seats, isGm ? null : account.id).map((placed) => (
             <PlayerSeat key={placed.seat.accountId} {...placed} gmView={isGm} />
           ))}
-          <ChatPanel viewerId={account.id} viewerIsGm={isGm} />
+          <ChatPanel
+            viewerId={account.id}
+            viewerIsGm={isGm}
+            gmName={table?.gm.displayName ?? labels.table.gm.unknownName}
+          />
           <TableImages
             realtime={session.realtime}
             isGm={isGm}

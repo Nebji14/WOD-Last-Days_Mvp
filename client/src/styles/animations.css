@@ -4,6 +4,7 @@
  * Table de jeu : arrivée d'un siège, déroulé du chat.
  * Fiche : court fondu au changement de face.
  * Images du MJ : voile de pause et image qui grandit depuis le centre.
+ * Chat : voyant des messages non lus, vibration à l'arrivée d'un message du MJ.
  * La préférence « réduire les animations » les neutralise en fin de fichier.
  */
 @theme {
@@ -24,6 +25,43 @@
   --animate-face-in: fade-in 0.18s ease-out both;
   --animate-pause-veil: fade-in 0.5s ease-out both;
   --animate-image-grow: image-grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both;
+  --animate-unread-glow: unread-glow 1.4s ease-in-out infinite;
+  --animate-phone-buzz: phone-buzz 0.9s linear 2;
+}
+
+/* Voyant des messages non lus : il respire pour attirer l'œil sans clignoter. */
+@keyframes unread-glow {
+  0%,
+  100% {
+    opacity: 0.65;
+    box-shadow: 0 0 4px 1px rgb(232 87 74 / 0.5);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px 4px rgb(232 87 74 / 0.85);
+  }
+}
+
+/* Le chat vibre comme un téléphone posé sur la table. */
+@keyframes phone-buzz {
+  0%,
+  50%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  5%,
+  15%,
+  25%,
+  35%,
+  45% {
+    transform: translate(-3px, 1px) rotate(-0.6deg);
+  }
+  10%,
+  20%,
+  30%,
+  40% {
+    transform: translate(3px, -1px) rotate(0.6deg);
+  }
 }
 
 /* 08a : l'image affichée en grand grandit depuis le centre de la table. */
@@ -163,7 +201,8 @@
   .animate-flame-shift,
   .animate-prompt-blink,
   .animate-prompt-confirm,
-  .animate-chat-content {
+  .animate-chat-content,
+  .animate-phone-buzz {
     animation: none;
   }
 }

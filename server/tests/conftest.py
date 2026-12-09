@@ -22,6 +22,7 @@ from app.services.character_access import CharacterAccess
 from app.services.characters import CharacterService
 from app.services.chat import ChatService
 from app.services.dice import DiceService
+from app.services.gif_search import GifSearchService
 from app.services.google_auth import GoogleAuthService
 from app.services.google_link import GoogleLinkService
 from app.services.image_table import ImageTableService
@@ -54,6 +55,7 @@ from tests.fake_players import FakePlayerStore
 from tests.fake_resources import FakeResourceStore
 from tests.fakes import (
     FakeAccountStore,
+    FakeGifSource,
     FakeIdentityProvider,
     FakeMessageStore,
     FakeTokenVerifier,
@@ -167,6 +169,7 @@ def ctx(settings: Settings) -> Iterator[TestContext]:
             shown_portraits=shown_portraits,
         ),
         music_catalog=MusicCatalog(music),
+        gif_search=GifSearchService(FakeGifSource()),
         music_suggestions=MusicSuggestionService(FakeSuggestionSource()),
         music_service=MusicService(hub, clock, shuffle=lambda tracks: tracks.reverse()),
         playlist_service=PlaylistService(FakePlaylistStore(), hub),

@@ -63,9 +63,7 @@ async def search(
 async def suggest(
     container: ContainerDep,
     gm: CurrentGm,
-    q: Annotated[
-        str, Query(min_length=SUGGESTION_QUERY_MIN, max_length=SUGGESTION_QUERY_MAX)
-    ],
+    q: Annotated[str, Query(min_length=SUGGESTION_QUERY_MIN, max_length=SUGGESTION_QUERY_MAX)],
 ) -> SuggestionsResponse:
     """Propose des recherches pour un texte en cours de saisie."""
     enforce_rate_limit(

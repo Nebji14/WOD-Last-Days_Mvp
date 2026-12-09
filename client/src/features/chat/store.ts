@@ -1,15 +1,15 @@
 /**
- * État du chat général : messages connus, historique et envois en attente.
+ * État d'une rubrique du chat : messages connus, historique et envois en attente.
  *
  * Un envoi est d'abord placé en attente, puis transmis. Si le réseau est
  * coupé, il reste en attente et repart seul au retour de la connexion, sans
  * ressaisie ni doublon.
  */
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 
 import { ApiError } from "@/shared/api/client";
 
-import { type ChatMessage, fetchHistory, sendMessage } from "./api";
+import { type Channel, type ChatMessage, fetchHistory, sendMessage } from "./api";
 
 export interface PendingMessage {
   /** Jeton d'envoi, rejoué à l'identique à chaque tentative. */
@@ -44,8 +44,6 @@ interface ChatState {
   reset(): void;
 }
 
-let flushing = false;
-
 function byPosition(a: ChatMessage, b: ChatMessage): number {
   return a.position - b.position;
 }
@@ -57,116 +55,134 @@ function merge(known: readonly ChatMessage[], incoming: readonly ChatMessage[]):
   return [...byId.values()].sort(byPosition);
 }
 
-export const useChatStore = create<ChatState>()((set, get) => ({
-  messages: [],
-  hasMore: false,
-  loadingOlder: false,
-  pending: [],
+export type ChatStore = UseBoundStore<StoreApi<ChatState>>;
 
-  upsert(message) {
-    set((state) => ({ messages: merge(state.messages, [message]) }));
-  },
+function createChatStore(channel: Channel): ChatStore {
+  let flushing = false;
+  return create<ChatState>()((set, get) => ({
+    messages: [],
+    hasMore: false,
+    loadingOlder: false,
+    pending: [],
 
-  renameAuthor(authorId, displayName) {
-    set((state) => ({
-      messages: state.messages.map((message) =>
-        message.author.id === authorId
-          ? { ...message, author: { ...message.author, displayName } }
-          : message,
-      ),
-    }));
-  },
+    upsert(message) {
+      set((state) => ({ messages: merge(state.messages, [message]) }));
+    },
 
-  forgetAuthor(authorId) {
-    set((state) => ({
-      messages: state.messages.map((message) =>
-        message.author.id === authorId
-          ? { ...message, author: { ...message.author, id: null, displayName: "" } }
-          : message,
-      ),
-    }));
-  },
-
-  async loadLatest() {
-    const page = await fetchHistory();
-    set((state) => {
-      const newestKnown = state.messages.at(-1)?.position ?? 0;
-      const oldestLoaded = page.messages[0]?.position ?? 0;
-      // Trop de messages manqués pour raccorder les deux listes : on repart de la page récente.
-      const disjoint = state.messages.length > 0 && page.hasMore && oldestLoaded > newestKnown;
-      return disjoint || state.messages.length === 0
-        ? { messages: [...page.messages], hasMore: page.hasMore }
-        : { messages: merge(state.messages, page.messages) };
-    });
-  },
-
-  async loadOlder() {
-    const { messages, hasMore, loadingOlder } = get();
-    const oldest = messages[0];
-    if (!hasMore || loadingOlder || oldest === undefined) {
-      return;
-    }
-    set({ loadingOlder: true });
-    try {
-      const page = await fetchHistory(oldest.position);
+    renameAuthor(authorId, displayName) {
       set((state) => ({
-        messages: merge(state.messages, page.messages),
-        hasMore: page.hasMore,
+        messages: state.messages.map((message) =>
+          message.author.id === authorId
+            ? { ...message, author: { ...message.author, displayName } }
+            : message,
+        ),
       }));
-    } finally {
-      set({ loadingOlder: false });
-    }
-  },
+    },
 
-  send(body) {
-    const clientToken = crypto.randomUUID();
-    set((state) => ({ pending: [...state.pending, { clientToken, body, errorCode: null }] }));
-    void get().flushPending();
-  },
+    forgetAuthor(authorId) {
+      set((state) => ({
+        messages: state.messages.map((message) =>
+          message.author.id === authorId
+            ? { ...message, author: { ...message.author, id: null, displayName: "" } }
+            : message,
+        ),
+      }));
+    },
 
-  async flushPending() {
-    if (flushing) {
-      return;
-    }
-    flushing = true;
-    try {
-      // La file est relue à chaque tour : un message ajouté pendant un envoi part à la suite.
-      for (;;) {
-        const item = get().pending.find((entry) => entry.errorCode === null);
-        if (item === undefined) {
-          return;
-        }
-        try {
-          const message = await sendMessage(item.clientToken, item.body);
-          set((state) => ({
-            messages: merge(state.messages, [message]),
-            pending: state.pending.filter((entry) => entry.clientToken !== item.clientToken),
-          }));
-        } catch (error) {
-          const code = error instanceof ApiError ? error.code : "internal_error";
-          if (code === "network_error" || code === "service_unavailable") {
-            // L'ordre des messages est préservé : les suivants attendent aussi.
+    async loadLatest() {
+      const page = await fetchHistory(channel);
+      set((state) => {
+        const newestKnown = state.messages.at(-1)?.position ?? 0;
+        const oldestLoaded = page.messages[0]?.position ?? 0;
+        // Trop de messages manqués pour raccorder les deux listes : on repart de la page récente.
+        const disjoint = state.messages.length > 0 && page.hasMore && oldestLoaded > newestKnown;
+        return disjoint || state.messages.length === 0
+          ? { messages: [...page.messages], hasMore: page.hasMore }
+          : { messages: merge(state.messages, page.messages) };
+      });
+    },
+
+    async loadOlder() {
+      const { messages, hasMore, loadingOlder } = get();
+      const oldest = messages[0];
+      if (!hasMore || loadingOlder || oldest === undefined) {
+        return;
+      }
+      set({ loadingOlder: true });
+      try {
+        const page = await fetchHistory(channel, oldest.position);
+        set((state) => ({
+          messages: merge(state.messages, page.messages),
+          hasMore: page.hasMore,
+        }));
+      } finally {
+        set({ loadingOlder: false });
+      }
+    },
+
+    send(body) {
+      const clientToken = crypto.randomUUID();
+      set((state) => ({ pending: [...state.pending, { clientToken, body, errorCode: null }] }));
+      void get().flushPending();
+    },
+
+    async flushPending() {
+      if (flushing) {
+        return;
+      }
+      flushing = true;
+      try {
+        // La file est relue à chaque tour : un message ajouté pendant un envoi part à la suite.
+        for (;;) {
+          const item = get().pending.find((entry) => entry.errorCode === null);
+          if (item === undefined) {
             return;
           }
-          set((state) => ({
-            pending: state.pending.map((entry) =>
-              entry.clientToken === item.clientToken ? { ...entry, errorCode: code } : entry,
-            ),
-          }));
+          try {
+            const message = await sendMessage(item.clientToken, item.body, channel);
+            set((state) => ({
+              messages: merge(state.messages, [message]),
+              pending: state.pending.filter((entry) => entry.clientToken !== item.clientToken),
+            }));
+          } catch (error) {
+            const code = error instanceof ApiError ? error.code : "internal_error";
+            if (code === "network_error" || code === "service_unavailable") {
+              // L'ordre des messages est préservé : les suivants attendent aussi.
+              return;
+            }
+            set((state) => ({
+              pending: state.pending.map((entry) =>
+                entry.clientToken === item.clientToken ? { ...entry, errorCode: code } : entry,
+              ),
+            }));
+          }
         }
+      } finally {
+        flushing = false;
       }
-    } finally {
-      flushing = false;
-    }
-  },
+    },
 
-  discardPending(clientToken) {
-    set((state) => ({
-      pending: state.pending.filter((entry) => entry.clientToken !== clientToken),
-    }));
-  },
+    discardPending(clientToken) {
+      set((state) => ({
+        pending: state.pending.filter((entry) => entry.clientToken !== clientToken),
+      }));
+    },
 
-  reset() {
-    set({ messages: [], hasMore: false, loadingOlder: false, pending: [] });
-  },
-}));
+    reset() {
+      set({ messages: [], hasMore: false, loadingOlder: false, pending: [] });
+    },
+  }));
+}
+
+/** Une file par rubrique : chacune a son historique et ses envois en attente. */
+const stores: Record<Channel, ChatStore> = {
+  table: createChatStore("table"),
+  gm: createChatStore("gm"),
+};
+
+/** Rubrique de la table, la plus utilisée. */
+export const useChatStore = stores.table;
+
+export function chatStoreOf(channel: Channel): ChatStore {
+  return stores[channel];
+}

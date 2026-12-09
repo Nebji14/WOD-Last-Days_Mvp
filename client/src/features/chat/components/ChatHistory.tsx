@@ -12,12 +12,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { errorLabel, labels } from "@/shared/i18n";
 
-import type { ChatMessage } from "../api";
-import { type PendingMessage, useChatStore } from "../store";
+import type { Channel, ChatMessage } from "../api";
+import { chatStoreOf, type PendingMessage } from "../store";
 import { buildTimeline } from "../timeline";
 import { MessageRow } from "./MessageRow";
 
 interface ChatHistoryProps {
+  readonly channel: Channel;
   readonly messages: readonly ChatMessage[];
   readonly pending: readonly PendingMessage[];
   readonly viewerId: string;
@@ -27,7 +28,13 @@ interface ChatHistoryProps {
 const BOTTOM_THRESHOLD_PX = 24;
 const TOP_THRESHOLD_PX = 60;
 
-function PendingRow({ item }: { readonly item: PendingMessage }) {
+function PendingRow({
+  item,
+  channel,
+}: {
+  readonly item: PendingMessage;
+  readonly channel: Channel;
+}) {
   const text = labels.chat;
   return (
     <div className="text-ink-muted text-[15px] leading-[19px] font-medium break-words">
@@ -41,7 +48,7 @@ function PendingRow({ item }: { readonly item: PendingMessage }) {
           </span>
           <button
             type="button"
-            onClick={() => useChatStore.getState().discardPending(item.clientToken)}
+            onClick={() => chatStoreOf(channel).getState().discardPending(item.clientToken)}
             className="font-display text-ink-muted cursor-pointer text-[9px] font-bold tracking-[1.5px]"
           >
             {text.discard}
@@ -52,10 +59,17 @@ function PendingRow({ item }: { readonly item: PendingMessage }) {
   );
 }
 
-export function ChatHistory({ messages, pending, viewerId, viewerIsGm }: ChatHistoryProps) {
+export function ChatHistory({
+  channel,
+  messages,
+  pending,
+  viewerId,
+  viewerIsGm,
+}: ChatHistoryProps) {
   const text = labels.chat;
-  const hasMore = useChatStore((state) => state.hasMore);
-  const loadingOlder = useChatStore((state) => state.loadingOlder);
+  const useStore = chatStoreOf(channel);
+  const hasMore = useStore((state) => state.hasMore);
+  const loadingOlder = useStore((state) => state.loadingOlder);
   const scrollRef = useRef<HTMLDivElement>(null);
   /** Le lecteur est en bas de l'historique : les nouveaux messages le font défiler. */
   const followRef = useRef(true);
@@ -102,7 +116,7 @@ export function ChatHistory({ messages, pending, viewerId, viewerIsGm }: ChatHis
     setAtBottom(followRef.current);
     if (element.scrollTop < TOP_THRESHOLD_PX && hasMore && !loadingOlder) {
       heightBeforeOlderRef.current = element.scrollHeight;
-      void useChatStore
+      void useStore
         .getState()
         .loadOlder()
         .catch(() => undefined);
@@ -150,11 +164,12 @@ export function ChatHistory({ messages, pending, viewerId, viewerIsGm }: ChatHis
                 viewerIsGm || (!item.message.isNotice && item.message.author.id === viewerId)
               }
               interactive
+              viewerIsGm={viewerIsGm}
             />
           ),
         )}
         {pending.map((item) => (
-          <PendingRow key={item.clientToken} item={item} />
+          <PendingRow key={item.clientToken} item={item} channel={channel} />
         ))}
       </div>
       {!atBottom && (

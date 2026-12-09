@@ -14,6 +14,13 @@ from app.domain.accounts import Account, Role
 MESSAGE_MAX_LENGTH = 2000
 
 
+class Channel(StrEnum):
+    """Rubrique du chat : la table, ou les messages du MJ à tous les joueurs."""
+
+    TABLE = "table"
+    GM = "gm"
+
+
 class Notice(StrEnum):
     """Annonce publiée par le serveur : départ d'un joueur."""
 
@@ -37,6 +44,8 @@ class ChatMessage:
             l'est pas. Détermine la mention laissée à sa place.
         roll: détail d'un jet de dés publié dans le chat, ``None`` sinon.
         notice: annonce du serveur, ``None`` pour un message ordinaire.
+        channel: rubrique où le message a été écrit.
+        pinned: épinglé par le MJ, donc pour toute la table.
     """
 
     id: UUID
@@ -50,6 +59,8 @@ class ChatMessage:
     deleted_by_role: Role | None
     roll: dict[str, Any] | None = None
     notice: Notice | None = None
+    channel: Channel = Channel.TABLE
+    pinned: bool = False
 
     @property
     def is_deleted(self) -> bool:
@@ -71,3 +82,13 @@ def can_moderate(actor: Account, message: ChatMessage) -> bool:
     if actor.role is Role.GM:
         return True
     return message.notice is None and message.author_id == actor.id
+
+
+def can_post(actor: Account, channel: Channel) -> bool:
+    """Seul le MJ écrit dans sa rubrique ; tout le monde écrit à la table."""
+    return channel is Channel.TABLE or actor.role is Role.GM
+
+
+def pins_for_everyone(actor: Account) -> bool:
+    """Le MJ épingle pour toute la table ; un joueur épingle pour lui seul."""
+    return actor.role is Role.GM

@@ -21,6 +21,7 @@ from app.services.awakening import AwakeningService
 from app.services.characters import CharacterService
 from app.services.chat import ChatService
 from app.services.dice import DiceService
+from app.services.gif_search import GifSearchService
 from app.services.google_auth import GoogleAuthService
 from app.services.google_link import GoogleLinkService
 from app.services.image_table import ImageTableService
@@ -65,6 +66,7 @@ class Container:
     npc_service: NpcService
     dice_service: DiceService
     music_catalog: MusicCatalog
+    gif_search: GifSearchService
     music_suggestions: MusicSuggestionService
     music_service: MusicService
     playlist_service: PlaylistService

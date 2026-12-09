@@ -7,12 +7,13 @@ from uuid import UUID
 import asyncpg
 
 from app.domain.accounts import Role
-from app.domain.chat import ChatMessage, Notice
+from app.domain.chat import Channel, ChatMessage, Notice
 
 _SELECT = """
     select m.id, m.position, m.author_id, coalesce(a.display_name, '') as author_name,
            coalesce(a.role, 'player') as author_role, m.body, m.sent_at, m.edited_at,
-           m.deleted_at, d.role as deleted_by_role, m.roll, m.notice
+           m.deleted_at, d.role as deleted_by_role, m.roll, m.notice, m.channel,
+           m.pinned_at is not null as pinned
     from chat_message m
     left join account a on a.id = m.author_id
     left join account d on d.id = m.deleted_by
@@ -34,10 +35,13 @@ class PgChatRepository:
         row = await self._pool.fetchrow(f"{_SELECT} where m.id = $1", message_id)
         return _to_message(row) if row else None
 
-    async def list_page(self, before: int | None, limit: int) -> list[ChatMessage]:
-        """Retourne une page d'historique, du plus récent au plus ancien.
+    async def list_page(
+        self, channel: Channel, before: int | None, limit: int
+    ) -> list[ChatMessage]:
+        """Retourne une page d'historique d'une rubrique, du plus récent au plus ancien.
 
         Args:
+            channel: rubrique lue.
             before: ne retourner que les messages de position strictement
                 inférieure ; ``None`` pour partir des plus récents.
             limit: nombre maximal de messages.
@@ -45,17 +49,23 @@ class PgChatRepository:
         rows = await self._pool.fetch(
             f"""
             {_SELECT}
-            where $1::bigint is null or m.position < $1
+            where m.channel = $1 and ($2::bigint is null or m.position < $2)
             order by m.position desc
-            limit $2
+            limit $3
             """,
+            channel.value,
             before,
             limit,
         )
         return [_to_message(row) for row in rows]
 
     async def create(
-        self, author_id: UUID, client_token: UUID, body: str, roll: dict[str, Any] | None = None
+        self,
+        author_id: UUID,
+        client_token: UUID,
+        body: str,
+        roll: dict[str, Any] | None = None,
+        channel: Channel = Channel.TABLE,
     ) -> ChatMessage:
         """Enregistre un message, ou le résultat d'un jet de dés avec son détail.
 
@@ -65,8 +75,8 @@ class PgChatRepository:
         async with self._pool.acquire() as connection:
             message_id = await connection.fetchval(
                 """
-                insert into chat_message (author_id, client_token, body, roll)
-                values ($1, $2, $3, $4::jsonb)
+                insert into chat_message (author_id, client_token, body, roll, channel)
+                values ($1, $2, $3, $4::jsonb, $5)
                 on conflict (author_id, client_token) do nothing
                 returning id
                 """,
@@ -74,6 +84,7 @@ class PgChatRepository:
                 client_token,
                 body,
                 None if roll is None else json.dumps(roll),
+                channel.value,
             )
             if message_id is None:
                 message_id = await connection.fetchval(
@@ -109,7 +120,8 @@ class PgChatRepository:
         """
         updated = await self._pool.fetchval(
             """
-            update chat_message set body = null, deleted_at = now(), deleted_by = $2
+            update chat_message
+            set body = null, deleted_at = now(), deleted_by = $2, pinned_at = null
             where id = $1 and deleted_at is null
             returning id
             """,
@@ -117,6 +129,59 @@ class PgChatRepository:
             deleted_by,
         )
         return await self.get(message_id) if updated else None
+
+    async def set_pinned(self, message_id: UUID, pinned: bool) -> ChatMessage | None:
+        """Pose ou retire l'épingle commune d'un message encore présent.
+
+        Returns:
+            Le message à jour, ou ``None`` s'il n'existe pas ou s'il est supprimé.
+        """
+        updated = await self._pool.fetchval(
+            """
+            update chat_message
+            set pinned_at = case when $2 then coalesce(pinned_at, now()) end
+            where id = $1 and deleted_at is null
+            returning id
+            """,
+            message_id,
+            pinned,
+        )
+        return await self.get(message_id) if updated else None
+
+    async def set_personal_pin(self, account_id: UUID, message_id: UUID, pinned: bool) -> None:
+        """Pose ou retire l'épingle personnelle d'un participant."""
+        if pinned:
+            await self._pool.execute(
+                """
+                insert into chat_pin (account_id, message_id) values ($1, $2)
+                on conflict do nothing
+                """,
+                account_id,
+                message_id,
+            )
+        else:
+            await self._pool.execute(
+                "delete from chat_pin where account_id = $1 and message_id = $2",
+                account_id,
+                message_id,
+            )
+
+    async def list_pinned(self, account_id: UUID) -> tuple[list[ChatMessage], list[ChatMessage]]:
+        """Retourne les épingles communes, puis celles du participant, des plus anciennes
+        aux plus récentes. Un message supprimé n'y figure plus."""
+        shared = await self._pool.fetch(
+            f"{_SELECT} where m.pinned_at is not null order by m.pinned_at"
+        )
+        mine = await self._pool.fetch(
+            f"""
+            {_SELECT}
+            join chat_pin p on p.message_id = m.id
+            where p.account_id = $1 and m.deleted_at is null
+            order by p.pinned_at
+            """,
+            account_id,
+        )
+        return [_to_message(row) for row in shared], [_to_message(row) for row in mine]
 
 
 def _to_message(row: asyncpg.Record) -> ChatMessage:
@@ -135,4 +200,6 @@ def _to_message(row: asyncpg.Record) -> ChatMessage:
         deleted_by_role=Role(deleted_by_role) if deleted_by_role else None,
         roll=json.loads(row["roll"]) if row["roll"] else None,
         notice=Notice(row["notice"]) if row["notice"] else None,
+        channel=Channel(row["channel"]),
+        pinned=row["pinned"],
     )

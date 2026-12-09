@@ -1,6 +1,11 @@
-/** Appels API et modèle du chat général. */
+/** Appels API et modèle des messages du chat. */
 import { parseRoll, type Roll } from "@/features/dice/model";
 import { ApiError, apiRequest, isRecord } from "@/shared/api/client";
+
+/** Rubrique du chat : la table, ou les messages du MJ à tous. */
+export type Channel = "table" | "gm";
+
+export const CHANNELS: readonly Channel[] = ["table", "gm"];
 
 export interface ChatMessage {
   readonly id: string;
@@ -22,6 +27,9 @@ export interface ChatMessage {
   readonly roll: Roll | null;
   /** Annonce du départ d'un joueur : ni auteur affiché, ni modification. */
   readonly isNotice: boolean;
+  readonly channel: Channel;
+  /** Épinglé par le MJ pour toute la table. */
+  readonly pinned: boolean;
 }
 
 export interface HistoryPage {
@@ -82,10 +90,12 @@ export function parseMessage(data: unknown): ChatMessage | null {
     deletedBy: data.deleted_by,
     roll: data.roll === undefined || data.roll === null ? null : parseRoll(data.roll),
     isNotice: typeof data.notice === "string",
+    channel: data.channel === "gm" ? "gm" : "table",
+    pinned: data.pinned === true,
   };
 }
 
-function requireMessage(data: unknown): ChatMessage {
+export function requireMessage(data: unknown): ChatMessage {
   const message = parseMessage(data);
   if (message === null) {
     throw new ApiError(502, "internal_error");
@@ -100,20 +110,27 @@ function parseHistory(data: unknown): HistoryPage {
   return { messages: data.messages.map(requireMessage), hasMore: data.has_more };
 }
 
-/** Charge une page d'historique : la plus récente, ou celle qui précède `before`. */
-export function fetchHistory(before?: number): Promise<HistoryPage> {
-  const query = before === undefined ? "" : `?before=${before}`;
-  return apiRequest(`/api/chat/messages${query}`, { parse: parseHistory });
+/** Charge une page d'historique d'une rubrique : la plus récente, ou celle qui précède `before`. */
+export function fetchHistory(channel: Channel, before?: number): Promise<HistoryPage> {
+  const query = new URLSearchParams({ channel });
+  if (before !== undefined) {
+    query.set("before", String(before));
+  }
+  return apiRequest(`/api/chat/messages?${query.toString()}`, { parse: parseHistory });
 }
 
 /**
  * Envoie un message. Rejouer l'appel avec le même `clientToken` ne crée pas de
  * doublon : c'est ce qui permet de retenter après une coupure.
  */
-export function sendMessage(clientToken: string, body: string): Promise<ChatMessage> {
+export function sendMessage(
+  clientToken: string,
+  body: string,
+  channel: Channel,
+): Promise<ChatMessage> {
   return apiRequest("/api/chat/messages", {
     method: "POST",
-    body: { client_token: clientToken, body },
+    body: { client_token: clientToken, body, channel },
     parse: requireMessage,
   });
 }

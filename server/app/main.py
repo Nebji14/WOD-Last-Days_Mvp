@@ -37,6 +37,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import register_middlewares
 from app.core.rate_limit import RateLimiter
 from app.core.security import SupabaseTokenVerifier
+from app.gateways.giphy import GiphyGateway
 from app.gateways.itunes import ItunesGateway
 from app.gateways.supabase_auth import SupabaseAuthGateway
 from app.gateways.supabase_storage import SupabaseStorageGateway
@@ -64,6 +65,7 @@ from app.services.character_access import CharacterAccess
 from app.services.characters import CharacterService
 from app.services.chat import ChatService
 from app.services.dice import DiceService
+from app.services.gif_search import GifSearchService
 from app.services.google_auth import GoogleAuthService
 from app.services.google_link import GoogleLinkService
 from app.services.image_table import ImageTableService
@@ -190,6 +192,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
                     shown_portraits=shown_portraits,
                 ),
                 music_catalog=MusicCatalog(YouTubeGateway(settings, http_client)),
+                gif_search=GifSearchService(GiphyGateway(settings, http_client)),
                 music_suggestions=MusicSuggestionService(ItunesGateway(http_client)),
                 music_service=music_service,
                 playlist_service=PlaylistService(PgPlaylistRepository(pool), hub),

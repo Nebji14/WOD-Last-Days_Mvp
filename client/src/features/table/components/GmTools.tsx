@@ -81,7 +81,14 @@ export function GmTools() {
       <Tool label={text.music} hint={text.musicHint} onOpen={openMusicTool}>
         <path d="M9 15.5V3.5l11-2v12" />
         <circle cx="6.5" cy="15.5" r="2.5" />
-        <circle cx="17.5" cy="13.5" r="2.5" className="text-gold" fill="currentColor" stroke="none" />
+        <circle
+          cx="17.5"
+          cy="13.5"
+          r="2.5"
+          className="text-gold"
+          fill="currentColor"
+          stroke="none"
+        />
       </Tool>
     </nav>
   );

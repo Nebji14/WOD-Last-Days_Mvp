@@ -16,6 +16,8 @@ function message(id: string, sentAt: Date): ChatMessage {
     deletedBy: null,
     roll: null,
     isNotice: false,
+    channel: "table",
+    pinned: false,
   };
 }
 

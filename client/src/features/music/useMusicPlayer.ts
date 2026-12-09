@@ -148,13 +148,14 @@ export function useMusicPlayer(options: MusicPlayerOptions): MusicPlayerState {
   }, [player, volume, muted]);
 
   // Son refusé : la musique joue muette jusqu'au premier geste sur la page.
+  // YouTube peut aussi couper le son lui-même pour lancer la vidéo malgré tout.
   useEffect(() => {
     if (player === null) {
       return;
     }
     const timer = window.setTimeout(() => {
       const table = latest.current.heard;
-      if (table.now.playing && player.getPlayerState() !== PLAYER_PLAYING) {
+      if (table.now.playing && (player.getPlayerState() !== PLAYER_PLAYING || player.isMuted())) {
         player.mute();
         followTable(player, table);
         setMuted(true);
